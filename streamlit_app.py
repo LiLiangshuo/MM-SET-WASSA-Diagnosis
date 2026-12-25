@@ -22,10 +22,11 @@ import inference_utils as iu
 from model_hub import get_checkpoint_path
 
 CORE_REQ_VERSION = "2.1.0-en"
-UI_VERSION = "2.1.1-en"
+UTILS_REQ_VERSION = "2.2.0-en"
+UI_VERSION = "2.2.0-en"
 if getattr(mm, "CORE_VERSION", None) != CORE_REQ_VERSION:
     mm = importlib.reload(mm)
-if getattr(iu, "UTILS_VERSION", None) != CORE_REQ_VERSION:
+if getattr(iu, "UTILS_VERSION", None) != UTILS_REQ_VERSION:
     iu = importlib.reload(iu)
 load_vibration_file = iu.load_vibration_file
 render_live_signal_analysis_figure = iu.render_live_signal_analysis_figure
@@ -84,50 +85,50 @@ CUSTOM_CSS = """
       display: none !important;
   }
   .block-container {
-      padding-top: 2.45rem !important;
-      padding-bottom: 0.45rem !important;
-      padding-left: 1.25rem !important;
-      padding-right: 1.25rem !important;
+      padding-top: 2.50rem !important;
+      padding-bottom: 0.65rem !important;
+      padding-left: 1.50rem !important;
+      padding-right: 1.50rem !important;
       max-width: 100% !important;
   }
   div[data-testid="stVerticalBlock"] {
-      gap: 0.42rem !important;
+      gap: 0.54rem !important;
   }
   div[data-testid="stMarkdownContainer"],
   div[data-testid="stMarkdownContainer"] > p {
       margin-bottom: 0 !important;
   }
   section[data-testid="stSidebar"] .block-container {
-      padding-top: 0.85rem !important;
-      padding-bottom: 0.4rem !important;
-      padding-left: 0.85rem !important;
-      padding-right: 0.85rem !important;
+      padding-top: 1.0rem !important;
+      padding-bottom: 0.6rem !important;
+      padding-left: 0.95rem !important;
+      padding-right: 0.95rem !important;
   }
   section[data-testid="stSidebar"] div[data-testid="stVerticalBlock"] {
-      gap: 0.30rem !important;
+      gap: 0.42rem !important;
   }
   section[data-testid="stSidebar"] hr {
-      margin: 0.35rem 0 !important;
+      margin: 0.45rem 0 !important;
   }
   .mm-header {
       display: flex;
       justify-content: space-between;
       align-items: baseline;
       flex-wrap: nowrap;
-      gap: 0.6rem;
-      border-bottom: 1.5px solid #CBD5E1;
-      padding-bottom: 0.24rem;
-      margin-bottom: 0.12rem;
+      gap: 0.8rem;
+      border-bottom: 1.8px solid #CBD5E1;
+      padding-bottom: 0.32rem;
+      margin-bottom: 0.14rem;
   }
   .mm-title {
-      font-size: 1.06rem;
+      font-size: 1.28rem;
       font-weight: 750;
       color: #0F172A;
       letter-spacing: -0.01em;
       white-space: nowrap;
   }
   .mm-sub {
-      font-size: 0.70rem;
+      font-size: 0.82rem;
       color: #475569;
       white-space: nowrap;
       overflow: hidden;
@@ -136,14 +137,14 @@ CUSTOM_CSS = """
   .mm-kpi-grid {
       display: grid;
       grid-template-columns: 1.12fr 0.85fr 1.03fr 1.50fr;
-      gap: 0.48rem;
+      gap: 0.62rem;
       margin-bottom: 0.16rem;
   }
   .mm-kpi-card {
       background: #F8FAFC;
       border: 1px solid #CBD5E1;
-      border-radius: 7px;
-      padding: 0.36rem 0.60rem;
+      border-radius: 8px;
+      padding: 0.52rem 0.78rem;
       display: flex;
       flex-direction: column;
       justify-content: center;
@@ -157,49 +158,49 @@ CUSTOM_CSS = """
       border-color: #BBF7D0;
   }
   .mm-kpi-lbl {
-      font-size: 0.64rem;
+      font-size: 0.72rem;
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.04em;
       color: #64748B;
-      margin-bottom: 0.08rem;
+      margin-bottom: 0.12rem;
   }
   .mm-kpi-val {
-      font-size: 1.02rem;
+      font-size: 1.26rem;
       font-weight: 750;
       color: #0F172A;
-      line-height: 1.15;
+      line-height: 1.18;
   }
   .mm-kpi-card.state-fault .mm-kpi-val { color: #B91C1C; }
   .mm-kpi-card.state-healthy .mm-kpi-val { color: #15803D; }
   .mm-kpi-meta {
-      font-size: 0.68rem;
+      font-size: 0.78rem;
       color: #475569;
-      margin-top: 0.10rem;
+      margin-top: 0.14rem;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
   }
   .mm-prob-row {
       display: grid;
-      grid-template-columns: 1fr 44px;
+      grid-template-columns: 1fr 52px;
       align-items: center;
-      gap: 0.35rem;
-      margin-bottom: 0.12rem;
+      gap: 0.42rem;
+      margin-bottom: 0.18rem;
   }
   .mm-prob-row:last-child { margin-bottom: 0; }
   .mm-prob-txt {
-      font-size: 0.68rem;
+      font-size: 0.78rem;
       color: #1E293B;
-      line-height: 1.15;
-      margin-bottom: 1px;
+      line-height: 1.20;
+      margin-bottom: 2px;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
   }
   .mm-prob-track {
       width: 100%;
-      height: 4.5px;
+      height: 6px;
       background: #E2E8F0;
       border-radius: 99px;
       overflow: hidden;
@@ -212,7 +213,7 @@ CUSTOM_CSS = """
   .mm-prob-fill.rank2 { background: #64748B; }
   .mm-prob-fill.rank3 { background: #94A3B8; }
   .mm-prob-pct {
-      font-size: 0.69rem;
+      font-size: 0.79rem;
       font-weight: 700;
       color: #0F172A;
       text-align: right;
@@ -221,101 +222,101 @@ CUSTOM_CSS = """
   .mm-card {
       background: #FFFFFF;
       border: 1px solid #CBD5E1;
-      border-radius: 7px;
-      padding: 0.44rem 0.62rem;
-      font-size: 0.71rem;
-      line-height: 1.34;
+      border-radius: 8px;
+      padding: 0.62rem 0.82rem;
+      font-size: 0.83rem;
+      line-height: 1.44;
       color: #1E293B;
   }
   .mm-card-title {
-      font-size: 0.76rem;
+      font-size: 0.90rem;
       font-weight: 750;
       color: #0F172A;
-      border-bottom: 1px solid #E2E8F0;
-      padding-bottom: 0.18rem;
-      margin-bottom: 0.28rem;
+      border-bottom: 1.2px solid #E2E8F0;
+      padding-bottom: 0.26rem;
+      margin-bottom: 0.38rem;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 0.4rem;
+      gap: 0.5rem;
   }
   .mm-badge {
-      font-size: 0.63rem;
+      font-size: 0.73rem;
       font-weight: 600;
       background: #EFF6FF;
       color: #1D4ED8;
       border: 1px solid #BFDBFE;
       border-radius: 99px;
-      padding: 0.04rem 0.40rem;
+      padding: 0.08rem 0.52rem;
       white-space: nowrap;
   }
   .mm-ev-grid {
       display: grid;
       grid-template-columns: 1.42fr 0.78fr;
-      gap: 0.50rem;
+      gap: 0.65rem;
       align-items: start;
   }
   .mm-kv-list {
       margin: 0;
-      padding-left: 0.90rem;
+      padding-left: 1.05rem;
   }
   .mm-kv-list li {
-      margin-bottom: 0.12rem;
+      margin-bottom: 0.18rem;
   }
   .mm-kv-list li:last-child {
       margin-bottom: 0;
   }
   .mm-kv-list code {
-      font-size: 0.67rem;
+      font-size: 0.78rem;
       background: #F1F5F9;
-      padding: 0.02rem 0.22rem;
-      border-radius: 3px;
+      padding: 0.04rem 0.28rem;
+      border-radius: 4px;
       color: #0F172A;
   }
   .mm-kin-tbl {
       width: 100%;
       border-collapse: collapse;
-      font-size: 0.67rem;
-      margin-top: 0.14rem;
+      font-size: 0.79rem;
+      margin-top: 0.22rem;
   }
   .mm-kin-tbl th {
       background: #F1F5F9;
       color: #334155;
       font-weight: 700;
-      padding: 0.13rem 0.24rem;
-      border-top: 1.2px solid #475569;
+      padding: 0.20rem 0.34rem;
+      border-top: 1.5px solid #475569;
       border-bottom: 1px solid #94A3B8;
       text-align: center;
   }
   .mm-kin-tbl td {
-      padding: 0.12rem 0.24rem;
+      padding: 0.18rem 0.34rem;
       border-bottom: 1px solid #E2E8F0;
       text-align: center;
       font-variant-numeric: tabular-nums;
   }
   .mm-kin-tbl tr:last-child td {
-      border-bottom: 1.2px solid #475569;
+      border-bottom: 1.5px solid #475569;
   }
   .mm-kb-sec {
-      margin-bottom: 0.28rem;
+      margin-bottom: 0.42rem;
   }
   .mm-kb-sec:last-child {
       margin-bottom: 0;
   }
   .mm-kb-h {
-      font-size: 0.69rem;
+      font-size: 0.82rem;
       font-weight: 750;
       color: #1E3A8A;
-      margin-bottom: 0.09rem;
+      margin-bottom: 0.14rem;
   }
   .mm-lit-item {
       background: #F8FAFC;
-      border-left: 2.5px solid #2563EB;
-      padding: 0.18rem 0.38rem;
-      margin-bottom: 0.18rem;
-      border-radius: 0 4px 4px 0;
-      font-size: 0.68rem;
-      line-height: 1.28;
+      border-left: 3px solid #2563EB;
+      padding: 0.28rem 0.50rem;
+      margin-bottom: 0.26rem;
+      border-radius: 0 5px 5px 0;
+      font-size: 0.80rem;
+      line-height: 1.38;
   }
   .mm-lit-item:last-child {
       margin-bottom: 0;
@@ -323,23 +324,24 @@ CUSTOM_CSS = """
   .mm-lit-src {
       color: #475569;
       font-style: italic;
-      font-size: 0.64rem;
-      margin-top: 0.04rem;
+      font-size: 0.73rem;
+      margin-top: 0.08rem;
   }
   .mm-qa-history {
       background: #F8FAFC;
       border: 1px solid #CBD5E1;
-      border-radius: 7px;
-      padding: 0.34rem 0.56rem;
-      max-height: 132px;
+      border-radius: 8px;
+      padding: 0.56rem 0.78rem;
+      min-height: 155px;
+      max-height: 240px;
       overflow-y: auto;
       scrollbar-width: thin;
-      font-size: 0.71rem;
-      line-height: 1.34;
+      font-size: 0.84rem;
+      line-height: 1.48;
       color: #0F172A;
   }
   .mm-qa-turn {
-      padding: 0.22rem 0;
+      padding: 0.34rem 0;
       border-bottom: 1px dashed #CBD5E1;
   }
   .mm-qa-turn:first-child {
@@ -351,58 +353,58 @@ CUSTOM_CSS = """
   }
   .mm-qa-turn-tag {
       display: inline-block;
-      font-size: 0.61rem;
+      font-size: 0.72rem;
       font-weight: 700;
       color: #1D4ED8;
       background: #EFF6FF;
       border: 1px solid #BFDBFE;
       border-radius: 4px;
-      padding: 0 0.28rem;
-      margin-right: 0.28rem;
+      padding: 0.02rem 0.36rem;
+      margin-right: 0.36rem;
       vertical-align: 1px;
   }
   .mm-qa-history code {
-      font-size: 0.67rem;
+      font-size: 0.79rem;
       background: #E2E8F0;
-      padding: 0.02rem 0.22rem;
-      border-radius: 3px;
+      padding: 0.04rem 0.28rem;
+      border-radius: 4px;
   }
   .mm-qa-q {
-      font-size: 0.69rem;
+      font-size: 0.82rem;
       color: #334155;
-      margin-bottom: 0.08rem;
+      margin-bottom: 0.14rem;
   }
   .mm-qa-hdr {
-      font-size: 0.74rem;
+      font-size: 0.90rem;
       font-weight: 750;
       color: #0F172A;
-      margin-top: 0.04rem;
-      margin-bottom: 0.02rem;
+      margin-top: 0.08rem;
+      margin-bottom: 0.04rem;
       display: flex;
       justify-content: space-between;
       align-items: center;
   }
   .mm-qa-meta {
-      font-size: 0.66rem;
+      font-size: 0.76rem;
       font-weight: 500;
       color: #64748B;
   }
   div[data-testid="stButton"] > button,
   div[data-testid="stFormSubmitButton"] > button {
-      padding-top: 0.20rem !important;
-      padding-bottom: 0.20rem !important;
-      font-size: 0.73rem !important;
-      min-height: 1.85rem !important;
+      padding-top: 0.30rem !important;
+      padding-bottom: 0.30rem !important;
+      font-size: 0.84rem !important;
+      min-height: 2.25rem !important;
   }
   div[data-testid="stForm"] {
       border: none !important;
       padding: 0 !important;
   }
   div[data-testid="stTextInput"] input {
-      padding-top: 0.26rem !important;
-      padding-bottom: 0.26rem !important;
-      font-size: 0.74rem !important;
-      min-height: 1.85rem !important;
+      padding-top: 0.36rem !important;
+      padding-bottom: 0.36rem !important;
+      font-size: 0.84rem !important;
+      min-height: 2.25rem !important;
   }
 </style>
 """
@@ -522,7 +524,7 @@ def render_evidence_kinematics_html(res: dict[str, Any]) -> str:
     kb = rec["knowledge"]
     gen = rec["decoder_generated"]
 
-    kin_html = '<div style="font-size:0.68rem;color:#64748B;">Bearing geometry not configured.</div>'
+    kin_html = '<div style="font-size:0.78rem;color:#64748B;">Bearing geometry not configured.</div>'
     if kb.get("kinematics"):
         kin = kb["kinematics"]
         orders = kin["orders"]
@@ -533,7 +535,7 @@ def render_evidence_kinematics_html(res: dict[str, Any]) -> str:
             hz_str = f"{freqs[k]:.1f}" if k in freqs else "—"
             rows_html.append(f"<tr><td><strong>{k}</strong></td><td>{orders[k]:.3f}×</td><td>{hz_str}</td></tr>")
         kin_html = (
-            f'<div style="font-size:0.68rem;font-weight:700;color:#1E3A8A;">Kinematics @ {_e(rpm_hdr)}</div>'
+            f'<div style="font-size:0.79rem;font-weight:700;color:#1E3A8A;">Kinematics @ {_e(rpm_hdr)}</div>'
             f'<table class="mm-kin-tbl">'
             f'<thead><tr><th>Mode</th><th>Order</th><th>Hz</th></tr></thead>'
             f'<tbody>{"".join(rows_html)}</tbody></table>'
@@ -572,16 +574,16 @@ def render_knowledge_panel_html(res: dict[str, Any]) -> str:
     for r in kb.get("rules", [])[:1]:
         rules_li.append(
             f"<li><strong>[{_e(r['id'])}] {_e(r['title'])}</strong> "
-            f"(<code>{_e(r['kinematic_formula'])}</code>): {_e(_trim(r['description'], 118))}</li>"
+            f"(<code>{_e(r['kinematic_formula'])}</code>): {_e(_trim(r['description'], 165))}</li>"
         )
-    rules_block = f'<ul class="mm-kv-list" style="margin-top:0.10rem;">{"".join(rules_li)}</ul>' if rules_li else ""
+    rules_block = f'<ul class="mm-kv-list" style="margin-top:0.16rem;">{"".join(rules_li)}</ul>' if rules_li else ""
 
     lit_blocks = []
     for lit in kb.get("literature", [])[:2]:
         lit_blocks.append(
             f'<div class="mm-lit-item">'
-            f'  <strong>[{_e(lit["id"])}]</strong> {_e(_trim(lit["statement"], 124))}'
-            f'  <div class="mm-lit-src">{_e(_trim(lit["source_title"], 78))} ({_e(lit["year"])})</div>'
+            f'  <strong>[{_e(lit["id"])}]</strong> {_e(_trim(lit["statement"], 175))}'
+            f'  <div class="mm-lit-src">{_e(_trim(lit["source_title"], 92))} ({_e(lit["year"])})</div>'
             f'</div>'
         )
     lit_html = "".join(lit_blocks) if lit_blocks else '<div style="color:#64748B;">No literature entries retrieved.</div>'
@@ -594,7 +596,7 @@ def render_knowledge_panel_html(res: dict[str, Any]) -> str:
       </div>
       <div class="mm-kb-sec">
         <div class="mm-kb-h">1. Fault Mechanism &amp; Physics Rule</div>
-        <div>{_e(_trim(kb.get('mechanism', ''), 148))}</div>
+        <div>{_e(_trim(kb.get('mechanism', ''), 195))}</div>
         {rules_block}
       </div>
       <div class="mm-kb-sec">
@@ -604,8 +606,8 @@ def render_knowledge_panel_html(res: dict[str, Any]) -> str:
       <div class="mm-kb-sec">
         <div class="mm-kb-h">3. Field Verification &amp; Maintenance Action</div>
         <ul class="mm-kv-list">
-          <li><strong>Verify:</strong> {_e(_trim(kb.get('verification', ''), 112))}</li>
-          <li><strong>Action:</strong> {_e(_trim(kb.get('maintenance', ''), 112))}</li>
+          <li><strong>Verify:</strong> {_e(_trim(kb.get('verification', ''), 155))}</li>
+          <li><strong>Action:</strong> {_e(_trim(kb.get('maintenance', ''), 155))}</li>
         </ul>
       </div>
     </div>

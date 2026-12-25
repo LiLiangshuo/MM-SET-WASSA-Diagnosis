@@ -13,7 +13,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from scipy.io import loadmat
 
-UTILS_VERSION = "2.1.0-en"
+UTILS_VERSION = "2.2.0-en"
 
 
 def load_vibration_file(file_path: str | Path, *, dataset_hint: str = "CWRU") -> tuple[np.ndarray, list[bool], str]:
@@ -156,41 +156,41 @@ def render_live_signal_analysis_figure(
     ])
     hz_grid = np.linspace(0.0, float(fs) / 2.0, n_bins)
 
-    fig, axes = plt.subplots(1, 3, figsize=(10.6, 2.24), dpi=180, gridspec_kw={"wspace": 0.30})
+    fig, axes = plt.subplots(1, 3, figsize=(10.6, 2.68), dpi=180, gridspec_kw={"wspace": 0.30})
 
     # (a) Time-domain waveform
     ax0 = axes[0]
-    ax0.plot(t, x, color="#2563EB", lw=0.60)
-    ax0.set_title(f"(a) Waveform (Ch {ch_idx})", fontsize=8.8, fontweight="bold", pad=4)
-    ax0.set_xlabel("Time (s)", fontsize=7.8, labelpad=2)
-    ax0.set_ylabel("Amplitude", fontsize=7.8, labelpad=2)
-    ax0.grid(True, ls="--", lw=0.40, color="#CBD5E1")
-    ax0.tick_params(labelsize=7.2, top=True, right=True)
+    ax0.plot(t, x, color="#2563EB", lw=0.65)
+    ax0.set_title(f"(a) Waveform (Ch {ch_idx})", fontsize=9.8, fontweight="bold", pad=5)
+    ax0.set_xlabel("Time (s)", fontsize=8.6, labelpad=2)
+    ax0.set_ylabel("Amplitude", fontsize=8.6, labelpad=2)
+    ax0.grid(True, ls="--", lw=0.45, color="#CBD5E1")
+    ax0.tick_params(labelsize=7.8, top=True, right=True)
 
     # (b) FFT single-sided spectrum
     ax1 = axes[1]
-    ax1.plot(freqs, amp, color="#DC2626", lw=0.75)
+    ax1.plot(freqs, amp, color="#DC2626", lw=0.80)
     pk_i = int(np.argmax(amp[1:]) + 1) if len(amp) > 2 else 0
-    ax1.axvline(freqs[pk_i], color="#1E293B", ls="--", lw=0.75, alpha=0.75)
-    ax1.set_title(f"(b) FFT Spectrum (Peak {freqs[pk_i]:.0f} Hz)", fontsize=8.8, fontweight="bold", pad=4)
-    ax1.set_xlabel("Frequency (Hz)", fontsize=7.8, labelpad=2)
-    ax1.set_ylabel("Magnitude", fontsize=7.8, labelpad=2)
+    ax1.axvline(freqs[pk_i], color="#1E293B", ls="--", lw=0.80, alpha=0.75)
+    ax1.set_title(f"(b) FFT Spectrum (Peak {freqs[pk_i]:.0f} Hz)", fontsize=9.8, fontweight="bold", pad=5)
+    ax1.set_xlabel("Frequency (Hz)", fontsize=8.6, labelpad=2)
+    ax1.set_ylabel("Magnitude", fontsize=8.6, labelpad=2)
     ax1.set_xlim(0, float(fs) / 2.0)
-    ax1.grid(True, ls="--", lw=0.40, color="#CBD5E1")
-    ax1.tick_params(labelsize=7.2, top=True, right=True)
+    ax1.grid(True, ls="--", lw=0.45, color="#CBD5E1")
+    ax1.tick_params(labelsize=7.8, top=True, right=True)
 
     # (c) SET Time-Frequency Ridge Map
     ax2 = axes[2]
     vmax = float(np.percentile(grid[grid > 0], 99.2)) if np.any(grid > 0) else 1.0
     ax2.pcolormesh(t_set, hz_grid, grid, cmap="jet", shading="auto", vmin=0.0, vmax=max(vmax, 1e-12))
-    ax2.set_title("(c) SET Ridge Map (TFR)", fontsize=8.8, fontweight="bold", pad=4)
-    ax2.set_xlabel("Time (s)", fontsize=7.8, labelpad=2)
-    ax2.set_ylabel("Frequency (Hz)", fontsize=7.8, labelpad=2)
-    ax2.tick_params(labelsize=7.2, top=True, right=True)
+    ax2.set_title("(c) SET Ridge Map (TFR)", fontsize=9.8, fontweight="bold", pad=5)
+    ax2.set_xlabel("Time (s)", fontsize=8.6, labelpad=2)
+    ax2.set_ylabel("Frequency (Hz)", fontsize=8.6, labelpad=2)
+    ax2.tick_params(labelsize=7.8, top=True, right=True)
 
     if title_prefix:
-        fig.suptitle(title_prefix, fontsize=9.2, fontweight="bold", y=0.985, color="#0F172A")
-        fig.subplots_adjust(left=0.068, right=0.988, top=0.79, bottom=0.20)
+        fig.suptitle(title_prefix, fontsize=10.2, fontweight="bold", y=0.985, color="#0F172A")
+        fig.subplots_adjust(left=0.068, right=0.988, top=0.80, bottom=0.19)
     else:
-        fig.subplots_adjust(left=0.068, right=0.988, top=0.88, bottom=0.20)
+        fig.subplots_adjust(left=0.068, right=0.988, top=0.88, bottom=0.19)
     return fig
