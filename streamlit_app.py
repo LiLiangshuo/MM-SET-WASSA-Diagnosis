@@ -22,8 +22,8 @@ import inference_utils as iu
 from model_hub import get_checkpoint_path
 
 CORE_REQ_VERSION = "2.1.0-en"
-UTILS_REQ_VERSION = "2.2.0-en"
-UI_VERSION = "2.2.0-en"
+UTILS_REQ_VERSION = "2.3.0-en"
+UI_VERSION = "2.3.0-en"
 if getattr(mm, "CORE_VERSION", None) != CORE_REQ_VERSION:
     mm = importlib.reload(mm)
 if getattr(iu, "UTILS_VERSION", None) != UTILS_REQ_VERSION:
@@ -85,30 +85,30 @@ CUSTOM_CSS = """
       display: none !important;
   }
   .block-container {
-      padding-top: 2.50rem !important;
-      padding-bottom: 0.65rem !important;
-      padding-left: 1.50rem !important;
-      padding-right: 1.50rem !important;
+      padding-top: 2.55rem !important;
+      padding-bottom: 0.70rem !important;
+      padding-left: 1.55rem !important;
+      padding-right: 1.55rem !important;
       max-width: 100% !important;
   }
   div[data-testid="stVerticalBlock"] {
-      gap: 0.54rem !important;
+      gap: 0.62rem !important;
   }
   div[data-testid="stMarkdownContainer"],
   div[data-testid="stMarkdownContainer"] > p {
       margin-bottom: 0 !important;
   }
   section[data-testid="stSidebar"] .block-container {
-      padding-top: 1.0rem !important;
-      padding-bottom: 0.6rem !important;
-      padding-left: 0.95rem !important;
-      padding-right: 0.95rem !important;
+      padding-top: 1.05rem !important;
+      padding-bottom: 0.7rem !important;
+      padding-left: 1.0rem !important;
+      padding-right: 1.0rem !important;
   }
   section[data-testid="stSidebar"] div[data-testid="stVerticalBlock"] {
-      gap: 0.42rem !important;
+      gap: 0.48rem !important;
   }
   section[data-testid="stSidebar"] hr {
-      margin: 0.45rem 0 !important;
+      margin: 0.50rem 0 !important;
   }
   .mm-header {
       display: flex;
@@ -116,19 +116,19 @@ CUSTOM_CSS = """
       align-items: baseline;
       flex-wrap: nowrap;
       gap: 0.8rem;
-      border-bottom: 1.8px solid #CBD5E1;
-      padding-bottom: 0.32rem;
-      margin-bottom: 0.14rem;
+      border-bottom: 2px solid #CBD5E1;
+      padding-bottom: 0.36rem;
+      margin-bottom: 0.16rem;
   }
   .mm-title {
-      font-size: 1.28rem;
+      font-size: clamp(1.24rem, 1.02rem + 0.32vw, 1.62rem);
       font-weight: 750;
       color: #0F172A;
       letter-spacing: -0.01em;
       white-space: nowrap;
   }
   .mm-sub {
-      font-size: 0.82rem;
+      font-size: clamp(0.80rem, 0.70rem + 0.16vw, 0.98rem);
       color: #475569;
       white-space: nowrap;
       overflow: hidden;
@@ -137,14 +137,14 @@ CUSTOM_CSS = """
   .mm-kpi-grid {
       display: grid;
       grid-template-columns: 1.12fr 0.85fr 1.03fr 1.50fr;
-      gap: 0.62rem;
-      margin-bottom: 0.16rem;
+      gap: 0.68rem;
+      margin-bottom: 0.18rem;
   }
   .mm-kpi-card {
       background: #F8FAFC;
       border: 1px solid #CBD5E1;
       border-radius: 8px;
-      padding: 0.52rem 0.78rem;
+      padding: 0.62rem 0.88rem;
       display: flex;
       flex-direction: column;
       justify-content: center;
@@ -158,15 +158,15 @@ CUSTOM_CSS = """
       border-color: #BBF7D0;
   }
   .mm-kpi-lbl {
-      font-size: 0.72rem;
+      font-size: clamp(0.72rem, 0.64rem + 0.12vw, 0.86rem);
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.04em;
       color: #64748B;
-      margin-bottom: 0.12rem;
+      margin-bottom: 0.14rem;
   }
   .mm-kpi-val {
-      font-size: 1.26rem;
+      font-size: clamp(1.26rem, 1.04rem + 0.34vw, 1.68rem);
       font-weight: 750;
       color: #0F172A;
       line-height: 1.18;
@@ -174,25 +174,25 @@ CUSTOM_CSS = """
   .mm-kpi-card.state-fault .mm-kpi-val { color: #B91C1C; }
   .mm-kpi-card.state-healthy .mm-kpi-val { color: #15803D; }
   .mm-kpi-meta {
-      font-size: 0.78rem;
+      font-size: clamp(0.78rem, 0.69rem + 0.14vw, 0.94rem);
       color: #475569;
-      margin-top: 0.14rem;
+      margin-top: 0.16rem;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
   }
   .mm-prob-row {
       display: grid;
-      grid-template-columns: 1fr 52px;
+      grid-template-columns: 1fr 58px;
       align-items: center;
-      gap: 0.42rem;
-      margin-bottom: 0.18rem;
+      gap: 0.45rem;
+      margin-bottom: 0.22rem;
   }
   .mm-prob-row:last-child { margin-bottom: 0; }
   .mm-prob-txt {
-      font-size: 0.78rem;
+      font-size: clamp(0.78rem, 0.69rem + 0.14vw, 0.94rem);
       color: #1E293B;
-      line-height: 1.20;
+      line-height: 1.22;
       margin-bottom: 2px;
       white-space: nowrap;
       overflow: hidden;
@@ -200,7 +200,7 @@ CUSTOM_CSS = """
   }
   .mm-prob-track {
       width: 100%;
-      height: 6px;
+      height: 7px;
       background: #E2E8F0;
       border-radius: 99px;
       overflow: hidden;
@@ -213,7 +213,7 @@ CUSTOM_CSS = """
   .mm-prob-fill.rank2 { background: #64748B; }
   .mm-prob-fill.rank3 { background: #94A3B8; }
   .mm-prob-pct {
-      font-size: 0.79rem;
+      font-size: clamp(0.79rem, 0.70rem + 0.14vw, 0.95rem);
       font-weight: 700;
       color: #0F172A;
       text-align: right;
@@ -223,73 +223,73 @@ CUSTOM_CSS = """
       background: #FFFFFF;
       border: 1px solid #CBD5E1;
       border-radius: 8px;
-      padding: 0.62rem 0.82rem;
-      font-size: 0.83rem;
-      line-height: 1.44;
+      padding: 0.72rem 0.94rem;
+      font-size: clamp(0.84rem, 0.74rem + 0.16vw, 1.00rem);
+      line-height: 1.48;
       color: #1E293B;
   }
   .mm-card-title {
-      font-size: 0.90rem;
+      font-size: clamp(0.92rem, 0.80rem + 0.18vw, 1.10rem);
       font-weight: 750;
       color: #0F172A;
-      border-bottom: 1.2px solid #E2E8F0;
-      padding-bottom: 0.26rem;
-      margin-bottom: 0.38rem;
+      border-bottom: 1.4px solid #E2E8F0;
+      padding-bottom: 0.30rem;
+      margin-bottom: 0.44rem;
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 0.5rem;
   }
   .mm-badge {
-      font-size: 0.73rem;
+      font-size: clamp(0.73rem, 0.65rem + 0.12vw, 0.86rem);
       font-weight: 600;
       background: #EFF6FF;
       color: #1D4ED8;
       border: 1px solid #BFDBFE;
       border-radius: 99px;
-      padding: 0.08rem 0.52rem;
+      padding: 0.10rem 0.58rem;
       white-space: nowrap;
   }
   .mm-ev-grid {
       display: grid;
       grid-template-columns: 1.42fr 0.78fr;
-      gap: 0.65rem;
+      gap: 0.72rem;
       align-items: start;
   }
   .mm-kv-list {
       margin: 0;
-      padding-left: 1.05rem;
+      padding-left: 1.10rem;
   }
   .mm-kv-list li {
-      margin-bottom: 0.18rem;
+      margin-bottom: 0.22rem;
   }
   .mm-kv-list li:last-child {
       margin-bottom: 0;
   }
   .mm-kv-list code {
-      font-size: 0.78rem;
+      font-size: clamp(0.78rem, 0.70rem + 0.14vw, 0.92rem);
       background: #F1F5F9;
-      padding: 0.04rem 0.28rem;
+      padding: 0.04rem 0.30rem;
       border-radius: 4px;
       color: #0F172A;
   }
   .mm-kin-tbl {
       width: 100%;
       border-collapse: collapse;
-      font-size: 0.79rem;
-      margin-top: 0.22rem;
+      font-size: clamp(0.79rem, 0.71rem + 0.14vw, 0.94rem);
+      margin-top: 0.24rem;
   }
   .mm-kin-tbl th {
       background: #F1F5F9;
       color: #334155;
       font-weight: 700;
-      padding: 0.20rem 0.34rem;
+      padding: 0.24rem 0.38rem;
       border-top: 1.5px solid #475569;
       border-bottom: 1px solid #94A3B8;
       text-align: center;
   }
   .mm-kin-tbl td {
-      padding: 0.18rem 0.34rem;
+      padding: 0.22rem 0.38rem;
       border-bottom: 1px solid #E2E8F0;
       text-align: center;
       font-variant-numeric: tabular-nums;
@@ -298,25 +298,25 @@ CUSTOM_CSS = """
       border-bottom: 1.5px solid #475569;
   }
   .mm-kb-sec {
-      margin-bottom: 0.42rem;
+      margin-bottom: 0.48rem;
   }
   .mm-kb-sec:last-child {
       margin-bottom: 0;
   }
   .mm-kb-h {
-      font-size: 0.82rem;
+      font-size: clamp(0.84rem, 0.75rem + 0.15vw, 0.98rem);
       font-weight: 750;
       color: #1E3A8A;
-      margin-bottom: 0.14rem;
+      margin-bottom: 0.16rem;
   }
   .mm-lit-item {
       background: #F8FAFC;
       border-left: 3px solid #2563EB;
-      padding: 0.28rem 0.50rem;
-      margin-bottom: 0.26rem;
+      padding: 0.32rem 0.56rem;
+      margin-bottom: 0.30rem;
       border-radius: 0 5px 5px 0;
-      font-size: 0.80rem;
-      line-height: 1.38;
+      font-size: clamp(0.81rem, 0.72rem + 0.14vw, 0.95rem);
+      line-height: 1.42;
   }
   .mm-lit-item:last-child {
       margin-bottom: 0;
@@ -324,24 +324,24 @@ CUSTOM_CSS = """
   .mm-lit-src {
       color: #475569;
       font-style: italic;
-      font-size: 0.73rem;
+      font-size: clamp(0.74rem, 0.67rem + 0.11vw, 0.86rem);
       margin-top: 0.08rem;
   }
   .mm-qa-history {
       background: #F8FAFC;
       border: 1px solid #CBD5E1;
       border-radius: 8px;
-      padding: 0.56rem 0.78rem;
-      min-height: 155px;
-      max-height: 240px;
+      padding: 0.68rem 0.92rem;
+      min-height: clamp(220px, 28vh, 420px);
+      max-height: clamp(270px, 35vh, 520px);
       overflow-y: auto;
       scrollbar-width: thin;
-      font-size: 0.84rem;
-      line-height: 1.48;
+      font-size: clamp(0.85rem, 0.75rem + 0.16vw, 1.00rem);
+      line-height: 1.52;
       color: #0F172A;
   }
   .mm-qa-turn {
-      padding: 0.34rem 0;
+      padding: 0.42rem 0;
       border-bottom: 1px dashed #CBD5E1;
   }
   .mm-qa-turn:first-child {
@@ -353,58 +353,58 @@ CUSTOM_CSS = """
   }
   .mm-qa-turn-tag {
       display: inline-block;
-      font-size: 0.72rem;
+      font-size: clamp(0.72rem, 0.65rem + 0.11vw, 0.84rem);
       font-weight: 700;
       color: #1D4ED8;
       background: #EFF6FF;
       border: 1px solid #BFDBFE;
       border-radius: 4px;
-      padding: 0.02rem 0.36rem;
-      margin-right: 0.36rem;
+      padding: 0.03rem 0.40rem;
+      margin-right: 0.40rem;
       vertical-align: 1px;
   }
   .mm-qa-history code {
-      font-size: 0.79rem;
+      font-size: clamp(0.80rem, 0.72rem + 0.14vw, 0.94rem);
       background: #E2E8F0;
-      padding: 0.04rem 0.28rem;
+      padding: 0.04rem 0.30rem;
       border-radius: 4px;
   }
   .mm-qa-q {
-      font-size: 0.82rem;
+      font-size: clamp(0.83rem, 0.74rem + 0.15vw, 0.97rem);
       color: #334155;
-      margin-bottom: 0.14rem;
+      margin-bottom: 0.16rem;
   }
   .mm-qa-hdr {
-      font-size: 0.90rem;
+      font-size: clamp(0.92rem, 0.80rem + 0.18vw, 1.10rem);
       font-weight: 750;
       color: #0F172A;
-      margin-top: 0.08rem;
+      margin-top: 0.10rem;
       margin-bottom: 0.04rem;
       display: flex;
       justify-content: space-between;
       align-items: center;
   }
   .mm-qa-meta {
-      font-size: 0.76rem;
+      font-size: clamp(0.76rem, 0.68rem + 0.12vw, 0.90rem);
       font-weight: 500;
       color: #64748B;
   }
   div[data-testid="stButton"] > button,
   div[data-testid="stFormSubmitButton"] > button {
-      padding-top: 0.30rem !important;
-      padding-bottom: 0.30rem !important;
-      font-size: 0.84rem !important;
-      min-height: 2.25rem !important;
+      padding-top: 0.36rem !important;
+      padding-bottom: 0.36rem !important;
+      font-size: clamp(0.84rem, 0.75rem + 0.14vw, 0.98rem) !important;
+      min-height: 2.45rem !important;
   }
   div[data-testid="stForm"] {
       border: none !important;
       padding: 0 !important;
   }
   div[data-testid="stTextInput"] input {
-      padding-top: 0.36rem !important;
-      padding-bottom: 0.36rem !important;
-      font-size: 0.84rem !important;
-      min-height: 2.25rem !important;
+      padding-top: 0.42rem !important;
+      padding-bottom: 0.42rem !important;
+      font-size: clamp(0.84rem, 0.75rem + 0.14vw, 0.98rem) !important;
+      min-height: 2.45rem !important;
   }
 </style>
 """
@@ -571,19 +571,19 @@ def render_knowledge_panel_html(res: dict[str, Any]) -> str:
     sev_badge = f"{kb['family_en']} ({kb['severity']})" if kb.get("severity") else kb["family_en"]
 
     rules_li = []
-    for r in kb.get("rules", [])[:1]:
+    for r in kb.get("rules", [])[:2]:
         rules_li.append(
             f"<li><strong>[{_e(r['id'])}] {_e(r['title'])}</strong> "
-            f"(<code>{_e(r['kinematic_formula'])}</code>): {_e(_trim(r['description'], 165))}</li>"
+            f"(<code>{_e(r['kinematic_formula'])}</code>): {_e(r['description'])}</li>"
         )
-    rules_block = f'<ul class="mm-kv-list" style="margin-top:0.16rem;">{"".join(rules_li)}</ul>' if rules_li else ""
+    rules_block = f'<ul class="mm-kv-list" style="margin-top:0.18rem;">{"".join(rules_li)}</ul>' if rules_li else ""
 
     lit_blocks = []
     for lit in kb.get("literature", [])[:2]:
         lit_blocks.append(
             f'<div class="mm-lit-item">'
-            f'  <strong>[{_e(lit["id"])}]</strong> {_e(_trim(lit["statement"], 175))}'
-            f'  <div class="mm-lit-src">{_e(_trim(lit["source_title"], 92))} ({_e(lit["year"])})</div>'
+            f'  <strong>[{_e(lit["id"])}]</strong> {_e(lit["statement"])}'
+            f'  <div class="mm-lit-src">{_e(lit["source_title"])} ({_e(lit["year"])}, {_e(lit["locator"])})</div>'
             f'</div>'
         )
     lit_html = "".join(lit_blocks) if lit_blocks else '<div style="color:#64748B;">No literature entries retrieved.</div>'
@@ -595,8 +595,8 @@ def render_knowledge_panel_html(res: dict[str, Any]) -> str:
         <span class="mm-badge">{_e(sev_badge)}</span>
       </div>
       <div class="mm-kb-sec">
-        <div class="mm-kb-h">1. Fault Mechanism &amp; Physics Rule</div>
-        <div>{_e(_trim(kb.get('mechanism', ''), 195))}</div>
+        <div class="mm-kb-h">1. Fault Mechanism &amp; Engineering Rules</div>
+        <div>{_e(kb.get('mechanism', ''))}</div>
         {rules_block}
       </div>
       <div class="mm-kb-sec">
@@ -606,8 +606,8 @@ def render_knowledge_panel_html(res: dict[str, Any]) -> str:
       <div class="mm-kb-sec">
         <div class="mm-kb-h">3. Field Verification &amp; Maintenance Action</div>
         <ul class="mm-kv-list">
-          <li><strong>Verify:</strong> {_e(_trim(kb.get('verification', ''), 155))}</li>
-          <li><strong>Action:</strong> {_e(_trim(kb.get('maintenance', ''), 155))}</li>
+          <li><strong>Verify:</strong> {_e(kb.get('verification', ''))}</li>
+          <li><strong>Action:</strong> {_e(kb.get('maintenance', ''))}</li>
         </ul>
       </div>
     </div>
