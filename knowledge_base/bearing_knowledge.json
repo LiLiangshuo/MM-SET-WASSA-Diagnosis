@@ -1,0 +1,184 @@
+{
+  "version": "2.0.0",
+  "scope": "外圈固定、内圈随轴旋转的滚动轴承及旋转机械振动故障诊断知识库（适配 MM-SET-WASSA 主实验与外部验证全 7 套数据集，零 PU 依赖）。",
+  "source_registry": {
+    "RA2011": {
+      "title": "Randall & Antoni (2011), Rolling element bearing diagnostics—A tutorial, MSSP",
+      "url": "https://doi.org/10.1016/j.ymssp.2010.07.017"
+    },
+    "SKF": {
+      "title": "SKF Rolling Bearing Spectrum Analysis Technical Guide",
+      "url": "https://www.skf.com"
+    },
+    "YU2017_SET": {
+      "title": "Yu et al. (2017), Synchroextracting Transform, IEEE Trans. Industrial Electronics",
+      "url": "https://doi.org/10.1109/TIE.2017.2696503"
+    },
+    "CWRU": {
+      "title": "Case Western Reserve University Bearing Data Center",
+      "url": "https://engineering.case.edu/bearingdatacenter"
+    },
+    "OTTAWA": {
+      "title": "Huang & Baddour (2018), Bearing vibration data under time-varying rotational speed, Data in Brief",
+      "url": "https://doi.org/10.1016/j.dib.2018.11.019"
+    }
+  },
+  "rules": {
+    "K01": {
+      "id": "K01",
+      "feature": "BPFO",
+      "title": "外圈局部缺陷特征频率与倍频规则",
+      "kinematic_formula": "BPFO = (Z / 2) × (1 − (d / D) × cos α) × f_r",
+      "description": "外圈局部缺陷位于固定承载区时，滚动体周期性撞击激发高频阻尼共振，包络谱中呈现 BPFO 及其 2×/3× 倍频，通常转频边带较弱。",
+      "caveat": "需在多频带与多时间窗复核，单一离散谱峰不能单独作为确诊依据。",
+      "source_ids": ["RA2011", "SKF"]
+    },
+    "K02": {
+      "id": "K02",
+      "feature": "BPFI",
+      "title": "内圈局部缺陷特征频率与转频边带规则",
+      "kinematic_formula": "BPFI = (Z / 2) × (1 + (d / D) × cos α) × f_r",
+      "description": "内圈缺陷随轴周期性进出承载区，冲击幅值受轴转频 f_r 调制，包络谱中在 BPFI 及其倍频两侧常伴随 ±f_r 边带族。",
+      "caveat": "受载荷分布与传感器传递路径影响，个别窗口边带可能偏弱，应结合 SET 共振脊线与多通道峭度综合判断。",
+      "source_ids": ["RA2011", "SKF"]
+    },
+    "K03": {
+      "id": "K03",
+      "feature": "BSF",
+      "title": "滚动体局部缺陷与保持架调制规则",
+      "kinematic_formula": "BSF = (D / (2d)) × (1 − ((d / D) × cos α)²) × f_r",
+      "description": "滚动体局部损伤每自转一周可先后撞击内、外滚道，包络谱中常出现 BSF、2×BSF 以及以保持架频率 FTF 为间隔的调制边带。",
+      "caveat": "滚动体存在随机打滑，实测频率允许较理论运动学值存在 1%–3% 偏移。",
+      "source_ids": ["RA2011", "SKF"]
+    },
+    "K04": {
+      "id": "K04",
+      "feature": "FTF",
+      "title": "保持架运动学频率规则",
+      "kinematic_formula": "FTF = 0.5 × (1 − (d / D) × cos α) × f_r",
+      "description": "保持架频率 FTF 通常位于 0.35–0.45×f_r 区间，多以滚动体故障的调制边带形式出现。",
+      "caveat": "低频段易受转速波动干扰，应结合包络解调核验。",
+      "source_ids": ["RA2011", "SKF"]
+    },
+    "K05": {
+      "id": "K05",
+      "feature": "shaft_1X",
+      "title": "转子不平衡与轴系 1×/倍频竞争解释规则",
+      "kinematic_formula": "f_r = RPM / 60",
+      "description": "转子质量不平衡以 1× 轴转频（径向主导）能量显著抬升为核心特征；联轴器磨损或不对中常表现为 2×/3× 转频及高阶谐波增强。",
+      "caveat": "需区分纯轴系故障与轴承高频冲击调制，避免将 1× 转频谐波误判为轴承剥落。",
+      "source_ids": ["SKF"]
+    },
+    "K06": {
+      "id": "K06",
+      "feature": "uncertainty_and_combined",
+      "title": "复合故障、严重度演化与不确定性边界规则",
+      "kinematic_formula": "多特征频率族耦合（如 BPFI + BPFO / BSF 叠加）",
+      "description": "复合故障同时激发多组冲击特征频带与宽带高频能量抬升；随裂纹尺寸或损伤程度加重，高频共振能量、通道 RMS 与多频带峭度同步演化。",
+      "caveat": "单窗口分类不等价于剩余使用寿命（RUL）估计；定量寿命预测需结合连续退化历史趋势。",
+      "source_ids": ["RA2011", "SKF"]
+    },
+    "K07": {
+      "id": "K07",
+      "feature": "set_envelope",
+      "title": "同步提取变换（SET）与共振带包络解调规则",
+      "kinematic_formula": "SET(t, ω) = STFT(t, ω) · δ(ω − ω_inst(t, ω))",
+      "description": "SET 仅保留满足瞬时频率脊线条件的时频系数，相比 STFT 与 CWT 显著抑制主瓣展宽与旁瓣涂抹，在高噪声及变转速工况下保持极高能量聚集度。",
+      "caveat": "幅值门限应结合信号噪声基底设定，并联合多频带高阶冲击统计与 Hilbert 包络解调互补。",
+      "source_ids": ["YU2017_SET", "RA2011"]
+    },
+    "K08": {
+      "id": "K08",
+      "feature": "healthy_baseline",
+      "title": "健康基线核验规则",
+      "kinematic_formula": "无显著周期冲击边带，峭度接近高斯平稳分布（~3）",
+      "description": "健康状态表现为时域冲击峭度低、高频结构共振带无显著周期性调制能量，各通道 RMS 稳定在基线区间。",
+      "caveat": "极早期微裂纹可能表现为间歇冲击，建议结合多时段复测与温度/油液监测交叉确认。",
+      "source_ids": ["RA2011"]
+    },
+    "K09": {
+      "id": "K09",
+      "feature": "bolt_looseness",
+      "title": "结构螺栓松动非线性谐波规则",
+      "kinematic_formula": "1×/2×/3× f_r 及分数次谐波（0.5×/1.5× f_r）",
+      "description": "底座或轴承座螺栓松动导致支撑刚度非对称与局部碰撞，频谱中出现多阶转频谐波及次谐波，且随松动比例（50%→100%）能量分布发生显著迁移。",
+      "caveat": "需现场复核地脚/端盖螺栓紧固力矩，排除传感器安装松动引起的伪谐波。",
+      "source_ids": ["SKF"]
+    }
+  },
+  "fault_families": {
+    "healthy": {
+      "cn_name": "健康状态",
+      "rule_ids": ["K08", "K07"],
+      "kb_keywords": ["包络谱", "冲击", "不确定性"],
+      "mechanism": "轴承滚道与滚动体表面完整，振动信号近似平稳宽带随机背景，无明显周期性冲击激发的高频共振脊线。",
+      "verification": "核对多通道 RMS 与峭度是否保持平稳基线，必要时隔周期复采排除早期隐蔽微裂纹。",
+      "maintenance": "维持常规巡检与润滑保养计划，无需停机拆检。"
+    },
+    "inner": {
+      "cn_name": "内圈故障",
+      "rule_ids": ["K02", "K07"],
+      "kb_keywords": ["BPFI", "内圈", "边带"],
+      "mechanism": "内圈滚道局部剥落或裂纹随轴高速旋转周期性通过承载区，激发高频结构共振并形成受轴转频调制的 BPFI 冲击族与边带。",
+      "verification": "建议结合转速信息核验包络谱中的 BPFI 及其 ±1×f_r 边带，并关注 SET 主共振频带脊线与通道峭度变化趋势。",
+      "maintenance": "列为重点监测对象，加密振动采集频次；若属重度内圈损伤或大裂纹尺寸（≥0.4 mm），建议安排计划停机更换轴承。"
+    },
+    "outer": {
+      "cn_name": "外圈故障",
+      "rule_ids": ["K01", "K07"],
+      "kb_keywords": ["BPFO", "外圈", "共振载频"],
+      "mechanism": "外圈滚道固定承载区出现局部疲劳剥落或裂纹，滚动体以固定周期撞击缺陷处，在高频共振带产生稳定的 BPFO 及其倍频冲击序列。",
+      "verification": "优先在靠近承载区的径向测点复核包络谱 BPFO 及 2×/3× 倍频，并结合多频带峭度评估剥落扩展速率。",
+      "maintenance": "监测温升与高频能量增长速率；中度损伤可加强趋势跟踪，重度外圈损伤建议择期停机检修更换。"
+    },
+    "ball": {
+      "cn_name": "滚动体故障",
+      "rule_ids": ["K03", "K04", "K07"],
+      "kb_keywords": ["BSF", "滚动体", "滑移"],
+      "mechanism": "滚动体表面点蚀或剥落随自转交替冲击内外滚道，激发 BSF / 2×BSF 冲击及保持架频率 FTF 调制，受随机滑移影响频率呈现微幅波动。",
+      "verification": "重点核查包络谱 2×BSF 偶次倍频及 ±FTF 边带，并对多个 1 s 时间窗进行重复验证以克服滚动体自转姿态变化。",
+      "maintenance": "检查润滑油液金属磨粒并跟踪振动烈度；确认持续恶化或属重度损伤时应安排更换轴承。"
+    },
+    "combined": {
+      "cn_name": "复合故障",
+      "rule_ids": ["K06", "K02", "K01", "K07"],
+      "kb_keywords": ["多故障", "冲击", "包络谱"],
+      "mechanism": "多个轴承部件（如内圈、外圈与滚动体）同时存在损伤，导致多组冲击特征频率叠加、高频共振带能量显著增强且峭度/RMS 明显抬升。",
+      "verification": "检查高频共振带 SET 脊线复杂度与多通道幅值分布，对比历史基线评估损伤耦合演化程度。",
+      "maintenance": "复合故障失稳风险高于单一缺陷，建议缩短监测周期、复核润滑与温升，重度复合损伤应尽快停机维修。"
+    },
+    "unbalance": {
+      "cn_name": "转子不平衡",
+      "rule_ids": ["K05", "K07"],
+      "kb_keywords": ["阶次", "倍频", "不平衡"],
+      "mechanism": "转子质量偏心产生与转速平方成正比的旋转离心力，在低频段（1× 轴转频处）形成极高聚集度的单频主脊线，高阶谐波较弱。",
+      "verification": "确认 1× 转频幅值是否随转速升高呈二次方增长，并在 SET 低频脊线图上核对一阶转频主导特征。",
+      "maintenance": "安排现场动平衡校正（如 3g / 5g 级不平衡量），同步检查叶轮结垢、键槽松动或配重脱落情况。"
+    },
+    "bolt_looseness": {
+      "cn_name": "螺栓松动",
+      "rule_ids": ["K09", "K05"],
+      "kb_keywords": ["倍频", "阶次", "传递路径"],
+      "mechanism": "机座或轴承座紧固螺栓松动引起支撑刚度非线性退化与周期碰撞，在低频谱与 SET 脊线上呈现密集转频倍频及能量重分布。",
+      "verification": "对比不同转速下的多阶转频谐波比例，并现场以力矩扳手逐一复核轴承座与底脚螺栓预紧力。",
+      "maintenance": "立即按规范力矩紧固松动螺栓（区分 50% 局部松动与 100% 完全松动），检查防松垫片与底座结合面平面度。"
+    },
+    "coupler_wear": {
+      "cn_name": "联轴器磨损",
+      "rule_ids": ["K05", "K06"],
+      "kb_keywords": ["倍频", "阶次", "冲击"],
+      "mechanism": "联轴器弹性体磨损或齿面间隙增大引发周期性扭矩脉动与轴系不对中激励，表现为 2×/3× 轴转频谐波增强与非平稳微冲击。",
+      "verification": "核查轴向与径向 2× 转频分量比例，并检查联轴器对中偏差与弹性垫磨损碎屑。",
+      "maintenance": "安排停机检查联轴器弹性元件或齿套磨损状况，必要时更换联轴器并重新执行激光对中。"
+    }
+  },
+  "dataset_profiles": {
+    "HIT": {"desc": "哈工大航空发动机中介轴承数据集（4 通道加速度，12 kHz 重采样，3 类）", "default_fs": 12000},
+    "CWRU": {"desc": "凯斯西储大学 SKF 6205 轴承数据集（BA/DE/FE 3 通道，12 kHz，4 类）", "default_fs": 12000, "geometry": {"Z": 9, "d": 7.94, "D": 39.04, "alpha_deg": 0.0}},
+    "HUB": {"desc": "HUB 多严重度三向轴承数据集（X/Y/Z 3 通道，12 kHz 重采样，9 类中度/重度故障）", "default_fs": 12000},
+    "Simulation": {"desc": "物理校准仿真轴承数据集（3 通道，12 kHz，4 类）", "default_fs": 12000, "geometry": {"Z": 9, "d": 7.94, "D": 39.04, "alpha_deg": 0.0}},
+    "SDUST": {"desc": "山东科技大学 6205 轴承 10 类细粒度裂纹数据集（6 通道，12 kHz 重采样）", "default_fs": 12000, "geometry": {"Z": 9, "d": 7.94, "D": 39.04, "alpha_deg": 0.0}},
+    "Ottawa": {"desc": "渥太华大学时变转速轴承数据集（单通道，12 kHz 重采样，5 类）", "default_fs": 12000, "geometry": {"Z": 9, "d": 7.94, "D": 38.5, "alpha_deg": 0.0}},
+    "UPATRAS": {"desc": "帕特拉斯大学旋转机械变转速故障数据集（单通道，1,024 Hz 原生采样，8 类）", "default_fs": 1024}
+  }
+}
