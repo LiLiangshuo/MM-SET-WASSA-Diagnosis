@@ -45,7 +45,10 @@ from time import perf_counter
 from typing import Any
 import uuid
 
-import h5py
+try:
+    import h5py
+except ImportError:
+    h5py = None
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
