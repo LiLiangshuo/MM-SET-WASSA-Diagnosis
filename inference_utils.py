@@ -13,6 +13,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 from scipy.io import loadmat
 
+UTILS_VERSION = "2.1.0-en"
+
 
 def load_vibration_file(file_path: str | Path, *, dataset_hint: str = "CWRU") -> tuple[np.ndarray, list[bool], str]:
     """

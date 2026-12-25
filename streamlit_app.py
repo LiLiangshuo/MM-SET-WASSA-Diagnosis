@@ -8,6 +8,7 @@ and interactive vibration file diagnosis (.npy / .npz / .csv / .txt / .mat).
 from __future__ import annotations
 
 import html
+import importlib
 from pathlib import Path
 import re
 import tempfile
@@ -17,8 +18,16 @@ import matplotlib.pyplot as plt
 import streamlit as st
 
 import mm_set_wassa_core as mm
-from inference_utils import load_vibration_file, render_live_signal_analysis_figure
+import inference_utils as iu
 from model_hub import get_checkpoint_path
+
+APP_VERSION = "2.1.0-en"
+if getattr(mm, "CORE_VERSION", None) != APP_VERSION:
+    mm = importlib.reload(mm)
+if getattr(iu, "UTILS_VERSION", None) != APP_VERSION:
+    iu = importlib.reload(iu)
+load_vibration_file = iu.load_vibration_file
+render_live_signal_analysis_figure = iu.render_live_signal_analysis_figure
 
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -365,7 +374,8 @@ CUSTOM_CSS = """
 
 
 @st.cache_resource(max_entries=2, show_spinner="Loading MM-SET-WASSA checkpoint and bearing knowledge base...")
-def load_engine(dataset_name: str) -> mm.MMSetWASSADiagnosticEngine:
+def load_engine(dataset_name: str, cache_ver: str = APP_VERSION) -> mm.MMSetWASSADiagnosticEngine:
+    _ = cache_ver
     ckpt_path = get_checkpoint_path(dataset_name)
     cfg = dict(mm.CONFIG)
     cfg["KB_DIR"] = str(KB_DIR)
@@ -589,6 +599,13 @@ def main():
         initial_sidebar_state="expanded",
     )
     st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
+
+    if st.session_state.get("ui_version") != APP_VERSION:
+        st.session_state.ui_version = APP_VERSION
+        st.session_state.diag_result = None
+        st.session_state.prev_record = None
+        st.session_state.qa_last_q = ""
+        st.session_state.qa_last_a = ""
 
     if "diag_result" not in st.session_state:
         st.session_state.diag_result = None

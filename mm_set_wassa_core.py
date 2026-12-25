@@ -2366,6 +2366,8 @@ def write_markdown_summary(all_results: dict[str, dict[str, Any]], out_path: Pat
 # 八-B、诊断文本生成 + 轴承知识库检索与多轮对话引擎（接入已训练 MM-SET-WASSA 权重）
 # ==============================================================================
 
+CORE_VERSION = "2.1.0-en"
+
 LABEL_DISPLAY_EN = {
     "healthy": "Healthy", "inner": "Inner Race Fault", "outer": "Outer Race Fault",
     "ball": "Rolling Element Fault", "combined": "Compound Fault",
