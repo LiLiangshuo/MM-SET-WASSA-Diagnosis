@@ -1,16 +1,15 @@
 # -*- coding: utf-8 -*-
 """
-MM-SET-WASSA 多模态轴承故障智能诊断与知识库问答 Web 应用（Streamlit Community Cloud 版）
-直接上传 .npy / .npz / .csv / .txt / .mat 振动数据文件，返回：
-  1. 故障状态判断与 Top-3 综合融合置信度
-  2. 实测波形、单边 FFT 谱与 SET 同步提取时频脊线图
-  3. 因果文本解码原生输出 + 量化物理证据 + 轴承运动学理论频 + 98 条同行评审文献检索支撑
-  4. 多轮追问交互（物理依据 / 故障机理与文献 / 运维建议与边界 / 双文件对比）
+MM-SET-WASSA: Multimodal Bearing Fault Diagnosis & Knowledge-Grounded QA Web Application.
+Single-viewport academic English dashboard engineered for publication-grade inspection
+and interactive vibration file diagnosis (.npy / .npz / .csv / .txt / .mat).
 """
 
 from __future__ import annotations
 
+import html
 from pathlib import Path
+import re
 import tempfile
 from typing import Any
 
@@ -26,39 +25,346 @@ BASE_DIR = Path(__file__).resolve().parent
 KB_DIR = BASE_DIR / "knowledge_base"
 EXAMPLE_DIR = BASE_DIR / "examples"
 
+DEFAULT_EN_QUESTION = "Identify the bearing health state and summarize key physical evidence."
+
 DATASET_META = {
     "HIT": {
-        "label": "HIT — 航空发动机轴承 (3 类：健康/内圈/外圈)",
+        "label": "HIT — Aero-Engine Bearing (3-Class: Healthy / Inner / Outer)",
         "example": EXAMPLE_DIR / "HIT_inner_fault.npy",
-        "example_name": "HIT 内圈故障示例 (HIT_inner_fault.npy)",
+        "example_name": "HIT Inner Race Fault (HIT_inner_fault.npy)",
         "default_fs": 12000,
-        "default_rpm": 3000.0,
+        "default_rpm": 3000,
     },
     "CWRU": {
-        "label": "CWRU — SKF 6205 轴承 (4 类：健康/内圈/外圈/滚动体)",
+        "label": "CWRU — SKF 6205 Bearing (4-Class: Healthy / Inner / Outer / Ball)",
         "example": EXAMPLE_DIR / "CWRU_inner_fault.npy",
-        "example_name": "CWRU 内圈故障示例 (CWRU_inner_fault.npy)",
+        "example_name": "CWRU Inner Race Fault (CWRU_inner_fault.npy)",
         "default_fs": 12000,
-        "default_rpm": 1750.0,
+        "default_rpm": 1750,
     },
     "HUB": {
-        "label": "HUB — 多严重度三向轴承 (9 类：健康 + 中/重度故障)",
+        "label": "HUB — Tri-Axial Multi-Severity (9-Class: Healthy + 0.5x/1.0x Faults)",
         "example": EXAMPLE_DIR / "HUB_severe_inner_fault.npy",
-        "example_name": "HUB 重度内圈故障示例 (HUB_severe_inner_fault.npy)",
+        "example_name": "HUB Severe Inner Race (HUB_severe_inner_fault.npy)",
         "default_fs": 12000,
-        "default_rpm": 1500.0,
+        "default_rpm": 1500,
     },
     "Simulation": {
-        "label": "Simulation — 校准仿真轴承 (4 类：健康/内圈/外圈/滚动体)",
+        "label": "Simulation — Calibrated Bearing (4-Class: Healthy / Inner / Outer / Ball)",
         "example": EXAMPLE_DIR / "Simulation_outer_fault.npy",
-        "example_name": "Simulation 外圈故障示例 (Simulation_outer_fault.npy)",
+        "example_name": "Simulation Outer Race (Simulation_outer_fault.npy)",
         "default_fs": 12000,
-        "default_rpm": 1800.0,
+        "default_rpm": 1800,
     },
 }
 
 
-@st.cache_resource(max_entries=2, show_spinner="正在加载 MM-SET-WASSA 预训练权重与轴承知识库...")
+CUSTOM_CSS = """
+<style>
+  header[data-testid="stHeader"] {
+      background: transparent !important;
+      height: 2.3rem !important;
+  }
+  [data-testid="stAppDeployButton"] {
+      display: none !important;
+  }
+  [data-testid="StyledFullScreenButton"],
+  button[title="View fullscreen"],
+  [data-testid="stElementToolbar"] {
+      display: none !important;
+  }
+  .block-container {
+      padding-top: 2.45rem !important;
+      padding-bottom: 0.45rem !important;
+      padding-left: 1.25rem !important;
+      padding-right: 1.25rem !important;
+      max-width: 100% !important;
+  }
+  div[data-testid="stVerticalBlock"] {
+      gap: 0.42rem !important;
+  }
+  div[data-testid="stMarkdownContainer"],
+  div[data-testid="stMarkdownContainer"] > p {
+      margin-bottom: 0 !important;
+  }
+  section[data-testid="stSidebar"] .block-container {
+      padding-top: 0.85rem !important;
+      padding-bottom: 0.4rem !important;
+      padding-left: 0.85rem !important;
+      padding-right: 0.85rem !important;
+  }
+  section[data-testid="stSidebar"] div[data-testid="stVerticalBlock"] {
+      gap: 0.30rem !important;
+  }
+  section[data-testid="stSidebar"] hr {
+      margin: 0.35rem 0 !important;
+  }
+  .mm-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      flex-wrap: nowrap;
+      gap: 0.6rem;
+      border-bottom: 1.5px solid #CBD5E1;
+      padding-bottom: 0.24rem;
+      margin-bottom: 0.12rem;
+  }
+  .mm-title {
+      font-size: 1.06rem;
+      font-weight: 750;
+      color: #0F172A;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+  }
+  .mm-sub {
+      font-size: 0.70rem;
+      color: #475569;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+  }
+  .mm-kpi-grid {
+      display: grid;
+      grid-template-columns: 1.12fr 0.85fr 1.03fr 1.50fr;
+      gap: 0.48rem;
+      margin-bottom: 0.16rem;
+  }
+  .mm-kpi-card {
+      background: #F8FAFC;
+      border: 1px solid #CBD5E1;
+      border-radius: 7px;
+      padding: 0.36rem 0.60rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+  }
+  .mm-kpi-card.state-fault {
+      background: #FEF2F2;
+      border-color: #FECACA;
+  }
+  .mm-kpi-card.state-healthy {
+      background: #F0FDF4;
+      border-color: #BBF7D0;
+  }
+  .mm-kpi-lbl {
+      font-size: 0.64rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #64748B;
+      margin-bottom: 0.08rem;
+  }
+  .mm-kpi-val {
+      font-size: 1.02rem;
+      font-weight: 750;
+      color: #0F172A;
+      line-height: 1.15;
+  }
+  .mm-kpi-card.state-fault .mm-kpi-val { color: #B91C1C; }
+  .mm-kpi-card.state-healthy .mm-kpi-val { color: #15803D; }
+  .mm-kpi-meta {
+      font-size: 0.68rem;
+      color: #475569;
+      margin-top: 0.10rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+  }
+  .mm-prob-row {
+      display: grid;
+      grid-template-columns: 1fr 44px;
+      align-items: center;
+      gap: 0.35rem;
+      margin-bottom: 0.12rem;
+  }
+  .mm-prob-row:last-child { margin-bottom: 0; }
+  .mm-prob-txt {
+      font-size: 0.68rem;
+      color: #1E293B;
+      line-height: 1.15;
+      margin-bottom: 1px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+  }
+  .mm-prob-track {
+      width: 100%;
+      height: 4.5px;
+      background: #E2E8F0;
+      border-radius: 99px;
+      overflow: hidden;
+  }
+  .mm-prob-fill {
+      height: 100%;
+      border-radius: 99px;
+  }
+  .mm-prob-fill.rank1 { background: #1D4ED8; }
+  .mm-prob-fill.rank2 { background: #64748B; }
+  .mm-prob-fill.rank3 { background: #94A3B8; }
+  .mm-prob-pct {
+      font-size: 0.69rem;
+      font-weight: 700;
+      color: #0F172A;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+  }
+  .mm-card {
+      background: #FFFFFF;
+      border: 1px solid #CBD5E1;
+      border-radius: 7px;
+      padding: 0.44rem 0.62rem;
+      font-size: 0.71rem;
+      line-height: 1.34;
+      color: #1E293B;
+  }
+  .mm-card-title {
+      font-size: 0.76rem;
+      font-weight: 750;
+      color: #0F172A;
+      border-bottom: 1px solid #E2E8F0;
+      padding-bottom: 0.18rem;
+      margin-bottom: 0.28rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.4rem;
+  }
+  .mm-badge {
+      font-size: 0.63rem;
+      font-weight: 600;
+      background: #EFF6FF;
+      color: #1D4ED8;
+      border: 1px solid #BFDBFE;
+      border-radius: 99px;
+      padding: 0.04rem 0.40rem;
+      white-space: nowrap;
+  }
+  .mm-ev-grid {
+      display: grid;
+      grid-template-columns: 1.42fr 0.78fr;
+      gap: 0.50rem;
+      align-items: start;
+  }
+  .mm-kv-list {
+      margin: 0;
+      padding-left: 0.90rem;
+  }
+  .mm-kv-list li {
+      margin-bottom: 0.12rem;
+  }
+  .mm-kv-list li:last-child {
+      margin-bottom: 0;
+  }
+  .mm-kv-list code {
+      font-size: 0.67rem;
+      background: #F1F5F9;
+      padding: 0.02rem 0.22rem;
+      border-radius: 3px;
+      color: #0F172A;
+  }
+  .mm-kin-tbl {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.67rem;
+      margin-top: 0.14rem;
+  }
+  .mm-kin-tbl th {
+      background: #F1F5F9;
+      color: #334155;
+      font-weight: 700;
+      padding: 0.13rem 0.24rem;
+      border-top: 1.2px solid #475569;
+      border-bottom: 1px solid #94A3B8;
+      text-align: center;
+  }
+  .mm-kin-tbl td {
+      padding: 0.12rem 0.24rem;
+      border-bottom: 1px solid #E2E8F0;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+  }
+  .mm-kin-tbl tr:last-child td {
+      border-bottom: 1.2px solid #475569;
+  }
+  .mm-kb-sec {
+      margin-bottom: 0.28rem;
+  }
+  .mm-kb-sec:last-child {
+      margin-bottom: 0;
+  }
+  .mm-kb-h {
+      font-size: 0.69rem;
+      font-weight: 750;
+      color: #1E3A8A;
+      margin-bottom: 0.09rem;
+  }
+  .mm-lit-item {
+      background: #F8FAFC;
+      border-left: 2.5px solid #2563EB;
+      padding: 0.18rem 0.38rem;
+      margin-bottom: 0.18rem;
+      border-radius: 0 4px 4px 0;
+      font-size: 0.68rem;
+      line-height: 1.28;
+  }
+  .mm-lit-item:last-child {
+      margin-bottom: 0;
+  }
+  .mm-lit-src {
+      color: #475569;
+      font-style: italic;
+      font-size: 0.64rem;
+      margin-top: 0.04rem;
+  }
+  .mm-qa-wrap {
+      background: #F8FAFC;
+      border: 1px solid #CBD5E1;
+      border-radius: 7px;
+      padding: 0.36rem 0.58rem;
+      font-size: 0.71rem;
+      line-height: 1.34;
+      color: #0F172A;
+  }
+  .mm-qa-wrap code {
+      font-size: 0.67rem;
+      background: #E2E8F0;
+      padding: 0.02rem 0.22rem;
+      border-radius: 3px;
+  }
+  .mm-qa-q {
+      font-size: 0.69rem;
+      color: #334155;
+      margin-bottom: 0.12rem;
+  }
+  .mm-qa-hdr {
+      font-size: 0.74rem;
+      font-weight: 750;
+      color: #0F172A;
+      margin-top: 0.04rem;
+      margin-bottom: 0.02rem;
+  }
+  div[data-testid="stButton"] > button,
+  div[data-testid="stFormSubmitButton"] > button {
+      padding-top: 0.20rem !important;
+      padding-bottom: 0.20rem !important;
+      font-size: 0.73rem !important;
+      min-height: 1.85rem !important;
+  }
+  div[data-testid="stForm"] {
+      border: none !important;
+      padding: 0 !important;
+  }
+  div[data-testid="stTextInput"] input {
+      padding-top: 0.26rem !important;
+      padding-bottom: 0.26rem !important;
+      font-size: 0.74rem !important;
+      min-height: 1.85rem !important;
+  }
+</style>
+"""
+
+
+@st.cache_resource(max_entries=2, show_spinner="Loading MM-SET-WASSA checkpoint and bearing knowledge base...")
 def load_engine(dataset_name: str) -> mm.MMSetWASSADiagnosticEngine:
     ckpt_path = get_checkpoint_path(dataset_name)
     cfg = dict(mm.CONFIG)
@@ -66,66 +372,14 @@ def load_engine(dataset_name: str) -> mm.MMSetWASSADiagnosticEngine:
     return mm.MMSetWASSADiagnosticEngine(ckpt_path, dataset_name, kb_dir=KB_DIR, cfg=cfg, device="auto")
 
 
-def format_report_markdown(record: dict[str, Any], load_note: str) -> str:
-    ev = record["evidence"]
-    kb = record["knowledge"]
-    gen = record["decoder_generated"]
-    sev = f"（{kb['severity']}）" if kb.get("severity") else ""
-
-    lines = [
-        f"#### 因果解码器原生输出与观测证据",
-        f"- **因果 Transformer 解码序列**：`{gen['raw_text']}`",
-        f"- **观测词元 `<obs>`**：`{ev['obs_cue']}` | **文件解析**：{load_note}",
-        "",
-        "#### 一、量化物理信号证据",
-        f"- **有效通道 / 采样率**：{ev['n_active_channels']} 路（原始 `{ev['orig_fs']:,} Hz` → 分析 `{ev['eff_fs']:,} Hz`）",
-        f"- **Hilbert 包络均值区间**：`{ev['env_min']} – {ev['env_max']}`",
-        f"- **FFT 最强谱峰**：`{ev['fft_peak_hz']} Hz`",
-        f"- **SET 同步提取主峰**：对数频带 `{ev['set_log_peak_hz']} Hz`；等宽主共振带 `{ev['set_lin_band_hz'][0]} – {ev['set_lin_band_hz'][1]} Hz`",
-        f"- **通道高阶冲击统计**：RMS = `{ev['ch_rms']}`；峭度 = `{ev['ch_kurtosis']}`；峰值因子 = `{ev['ch_crest_factor']}`",
-    ]
-
-    if kb.get("kinematics"):
-        kin = kb["kinematics"]
-        ord_s = "，".join(f"`{k}={v}×`" for k, v in kin["orders"].items())
-        lines.append("")
-        lines.append("#### 二、轴承理论运动学特征频率")
-        if kin["freqs_hz"]:
-            hz_s = "，".join(f"`{k}={v} Hz`" for k, v in kin["freqs_hz"].items() if k != "f_r")
-            lines.append(f"- 转速 **{kin['rpm']} RPM**（转频 `f_r = {kin['freqs_hz']['f_r']} Hz`）：理论阶次 {ord_s}")
-            lines.append(f"- 理论故障特征频率：{hz_s}")
-        else:
-            lines.append(f"- 无实测转速，理论无量纲阶次：{ord_s}")
-
-    if kb.get("mechanism"):
-        lines.append("")
-        lines.append(f"#### 三、轴承知识库机理分析（{kb['family_cn']}{sev}）")
-        lines.append(kb["mechanism"])
-        for r in kb.get("rules", [])[:3]:
-            lines.append(f"- **[{r['id']}] {r['title']}**（`{r['kinematic_formula']}`）：{r['description']}")
-
-    if kb.get("literature"):
-        lines.append("")
-        lines.append("#### 四、检索到的同行评审学术文献支撑（`bearing_literature.sqlite3`）")
-        for idx, lit in enumerate(kb["literature"], 1):
-            lines.append(
-                f"{idx}. **[{lit['id']}]** {lit['statement']}  \n"
-                f"   *出处：{lit['source_title']} ({lit['year']}, {lit['locator']})*"
-            )
-
-    if kb.get("verification") or kb.get("maintenance"):
-        lines.append("")
-        lines.append("#### 五、现场核验与运维建议")
-        if kb.get("verification"):
-            lines.append(f"- **复核要点**：{kb['verification']}")
-        if kb.get("maintenance"):
-            lines.append(f"- **运维建议**：{kb['maintenance']}")
-
-    return "\n".join(lines)
-
-
-def execute_diagnosis(file_path: Path, display_name: str, dataset_name: str,
-                      fs: int, rpm: float | None, question: str) -> dict[str, Any]:
+def execute_diagnosis(
+    file_path: Path,
+    display_name: str,
+    dataset_name: str,
+    fs: int,
+    rpm: float | None,
+    question: str,
+) -> dict[str, Any]:
     wave_arr, valid_ch, load_note = load_vibration_file(file_path, dataset_hint=dataset_name)
     engine = load_engine(dataset_name)
     record = engine.diagnose_waveform(
@@ -133,9 +387,9 @@ def execute_diagnosis(file_path: Path, display_name: str, dataset_name: str,
         fs=fs,
         valid_channels=valid_ch,
         sample_name=f"{dataset_name}/{display_name}",
-        question=question or mm.STATUS_QUESTION,
+        question=question or DEFAULT_EN_QUESTION,
         rpm=rpm,
-        top_k_lit=3,
+        top_k_lit=2,
     )
     return {
         "record": record,
@@ -148,31 +402,208 @@ def execute_diagnosis(file_path: Path, display_name: str, dataset_name: str,
     }
 
 
-def main():
-    st.set_page_config(
-        page_title="MM-SET-WASSA 轴承故障智能诊断与知识库问答",
-        page_icon="⚙️",
-        layout="wide",
+def _e(val: Any) -> str:
+    return html.escape(str(val))
+
+
+def _md_inline_to_html(text: str) -> str:
+    s = html.escape(str(text))
+    s = re.sub(r"`([^`]+)`", r"<code>\1</code>", s)
+    s = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", s)
+    s = re.sub(r"\*([^*]+)\*", r"<em>\1</em>", s)
+    return s
+
+
+def _trim(text: str, max_chars: int) -> str:
+    s = " ".join(str(text).split())
+    if len(s) <= max_chars:
+        return s
+    cut = s[:max_chars].rsplit(" ", 1)[0]
+    return cut.rstrip(" ,;:") + "..."
+
+
+def render_kpi_strip_html(res: dict[str, Any]) -> str:
+    rec = res["record"]
+    ev = rec["evidence"]
+    kb = rec["knowledge"]
+    gen = rec["decoder_generated"]
+    is_healthy = (kb.get("family_key") == "healthy")
+    state_cls = "state-healthy" if is_healthy else "state-fault"
+    sev_txt = f" · {kb['severity']}" if kb.get("severity") else ""
+    code_txt = rec.get("pred_code", rec["pred_en"])
+    nll_val = -float(gen.get("mean_logprob", 0.0))
+
+    bars = []
+    for idx, item in enumerate(rec["top_probs"], 1):
+        pct = max(0.0, min(100.0, float(item["prob_pct"])))
+        bars.append(
+            f'<div class="mm-prob-row">'
+            f'  <div>'
+            f'    <div class="mm-prob-txt"><strong>{_e(item["en_name"])}</strong> ({_e(item.get("code", ""))})</div>'
+            f'    <div class="mm-prob-track"><div class="mm-prob-fill rank{idx}" style="width:{pct:.1f}%"></div></div>'
+            f'  </div>'
+            f'  <div class="mm-prob-pct">{pct:.2f}%</div>'
+            f'</div>'
+        )
+
+    return f"""
+    <div class="mm-kpi-grid">
+      <div class="mm-kpi-card {state_cls}">
+        <div class="mm-kpi-lbl">Predicted Health State</div>
+        <div class="mm-kpi-val">{_e(rec['pred_en'])}</div>
+        <div class="mm-kpi-meta">Model: {_e(res['dataset'])} · Code: {_e(code_txt)}{_e(sev_txt)}</div>
+      </div>
+      <div class="mm-kpi-card">
+        <div class="mm-kpi-lbl">Fusion Confidence</div>
+        <div class="mm-kpi-val">{rec['confidence_pct']:.2f}%</div>
+        <div class="mm-kpi-meta">Causal NLL={nll_val:.3f} · Multi-RBF</div>
+      </div>
+      <div class="mm-kpi-card">
+        <div class="mm-kpi-lbl">Dominant Spectral Peaks</div>
+        <div class="mm-kpi-val">SET {ev['set_log_peak_hz']:.0f} Hz</div>
+        <div class="mm-kpi-meta">FFT {ev['fft_peak_hz']:.0f} Hz · {ev['n_active_channels']} ch @ {ev['eff_fs']:,} Hz</div>
+      </div>
+      <div class="mm-kpi-card">
+        <div class="mm-kpi-lbl">Top-3 Calibrated Posterior Probabilities</div>
+        {"".join(bars)}
+      </div>
+    </div>
+    """
+
+
+def render_evidence_kinematics_html(res: dict[str, Any]) -> str:
+    rec = res["record"]
+    ev = rec["evidence"]
+    kb = rec["knowledge"]
+    gen = rec["decoder_generated"]
+
+    kin_html = '<div style="font-size:0.68rem;color:#64748B;">Bearing geometry not configured.</div>'
+    if kb.get("kinematics"):
+        kin = kb["kinematics"]
+        orders = kin["orders"]
+        freqs = kin.get("freqs_hz") or {}
+        rpm_hdr = f"{kin['rpm']:.0f} RPM (f_r={freqs['f_r']} Hz)" if freqs else "Orders Only"
+        rows_html = []
+        for k in ("BPFO", "BPFI", "BSF", "FTF"):
+            hz_str = f"{freqs[k]:.1f}" if k in freqs else "—"
+            rows_html.append(f"<tr><td><strong>{k}</strong></td><td>{orders[k]:.3f}×</td><td>{hz_str}</td></tr>")
+        kin_html = (
+            f'<div style="font-size:0.68rem;font-weight:700;color:#1E3A8A;">Kinematics @ {_e(rpm_hdr)}</div>'
+            f'<table class="mm-kin-tbl">'
+            f'<thead><tr><th>Mode</th><th>Order</th><th>Hz</th></tr></thead>'
+            f'<tbody>{"".join(rows_html)}</tbody></table>'
+        )
+
+    rms_str = ", ".join(f"{x:.3f}" for x in ev["ch_rms"])
+    kurt_str = ", ".join(f"{x:.2f}" for x in ev["ch_kurtosis"])
+    crest_str = ", ".join(f"{x:.2f}" for x in ev["ch_crest_factor"])
+
+    return f"""
+    <div class="mm-card" style="margin-top:0.10rem;">
+      <div class="mm-card-title">
+        <span>Quantitative Physical Evidence &amp; Bearing Kinematics</span>
+        <span class="mm-badge">{_e(res['display_name'])} · {_e(res['load_note'])}</span>
+      </div>
+      <div class="mm-ev-grid">
+        <ul class="mm-kv-list">
+          <li><strong>Causal Decoder:</strong> <code>{_e(gen.get('en_summary', ''))}</code></li>
+          <li><strong>Obs Token:</strong> <code>{_e(ev['obs_cue'])}</code></li>
+          <li><strong>Hilbert Env / FFT:</strong> <code>{ev['env_min']}–{ev['env_max']}</code> · Peak <code>{ev['fft_peak_hz']} Hz</code></li>
+          <li><strong>SET TFR Ridges:</strong> Log <code>{ev['set_log_peak_hz']} Hz</code> · Band <code>{ev['set_lin_band_hz'][0]}–{ev['set_lin_band_hz'][1]} Hz</code></li>
+          <li><strong>Impulsiveness:</strong> RMS <code>[{rms_str}]</code> · Kurt <code>[{kurt_str}]</code> · Crest <code>[{crest_str}]</code></li>
+        </ul>
+        <div>{kin_html}</div>
+      </div>
+    </div>
+    """
+
+
+def render_knowledge_panel_html(res: dict[str, Any]) -> str:
+    rec = res["record"]
+    kb = rec["knowledge"]
+    sev_badge = f"{kb['family_en']} ({kb['severity']})" if kb.get("severity") else kb["family_en"]
+
+    rules_li = []
+    for r in kb.get("rules", [])[:1]:
+        rules_li.append(
+            f"<li><strong>[{_e(r['id'])}] {_e(r['title'])}</strong> "
+            f"(<code>{_e(r['kinematic_formula'])}</code>): {_e(_trim(r['description'], 118))}</li>"
+        )
+    rules_block = f'<ul class="mm-kv-list" style="margin-top:0.10rem;">{"".join(rules_li)}</ul>' if rules_li else ""
+
+    lit_blocks = []
+    for lit in kb.get("literature", [])[:2]:
+        lit_blocks.append(
+            f'<div class="mm-lit-item">'
+            f'  <strong>[{_e(lit["id"])}]</strong> {_e(_trim(lit["statement"], 124))}'
+            f'  <div class="mm-lit-src">{_e(_trim(lit["source_title"], 78))} ({_e(lit["year"])})</div>'
+            f'</div>'
+        )
+    lit_html = "".join(lit_blocks) if lit_blocks else '<div style="color:#64748B;">No literature entries retrieved.</div>'
+
+    return f"""
+    <div class="mm-card">
+      <div class="mm-card-title">
+        <span>Knowledge-Grounded Mechanism, Literature &amp; Action</span>
+        <span class="mm-badge">{_e(sev_badge)}</span>
+      </div>
+      <div class="mm-kb-sec">
+        <div class="mm-kb-h">1. Fault Mechanism &amp; Physics Rule</div>
+        <div>{_e(_trim(kb.get('mechanism', ''), 148))}</div>
+        {rules_block}
+      </div>
+      <div class="mm-kb-sec">
+        <div class="mm-kb-h">2. Peer-Reviewed Literature Support (Offline SQLite KB)</div>
+        {lit_html}
+      </div>
+      <div class="mm-kb-sec">
+        <div class="mm-kb-h">3. Field Verification &amp; Maintenance Action</div>
+        <ul class="mm-kv-list">
+          <li><strong>Verify:</strong> {_e(_trim(kb.get('verification', ''), 112))}</li>
+          <li><strong>Action:</strong> {_e(_trim(kb.get('maintenance', ''), 112))}</li>
+        </ul>
+      </div>
+    </div>
+    """
+
+
+def _store_diagnosis(res: dict[str, Any]):
+    if st.session_state.diag_result is not None:
+        st.session_state.prev_record = st.session_state.diag_result["record"]
+    st.session_state.diag_result = res
+    rec = res["record"]
+    ev = rec["evidence"]
+    st.session_state.qa_last_q = "Initial Diagnosis Summary"
+    st.session_state.qa_last_a = (
+        f"Diagnosed `{res['display_name']}` ({res['dataset']}): **{rec['pred_en']}** "
+        f"(confidence **{rec['confidence_pct']:.2f}%**, SET log peak **{ev['set_log_peak_hz']} Hz**, "
+        f"FFT peak **{ev['fft_peak_hz']} Hz**). Click any quick-query button above or enter a custom question below."
     )
 
-    st.title("⚙️ MM-SET-WASSA 多模态轴承故障智能诊断与知识库问答系统")
-    st.caption(
-        "上传振动信号文件（.npy / .npz / .csv / .txt / .mat）或使用内置真实示例，系统自动完成 "
-        "SET 同步提取时频分析 → 多模态 WASSA 神经编码 + 因果文本解码 + 多块物理核读出 → 本地轴承知识库与 98 条文献检索。"
+
+def main():
+    st.set_page_config(
+        page_title="MM-SET-WASSA Bearing Fault Diagnosis & Knowledge QA",
+        page_icon="⚙️",
+        layout="wide",
+        initial_sidebar_state="expanded",
     )
+    st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
 
     if "diag_result" not in st.session_state:
         st.session_state.diag_result = None
     if "prev_record" not in st.session_state:
         st.session_state.prev_record = None
-    if "chat_messages" not in st.session_state:
-        st.session_state.chat_messages = []
+    if "qa_last_q" not in st.session_state:
+        st.session_state.qa_last_q = ""
+    if "qa_last_a" not in st.session_state:
+        st.session_state.qa_last_a = ""
 
     with st.sidebar:
-        st.header("1. 模型与输入配置")
+        st.markdown("### 1. Model & Signal Input")
         ds_keys = list(DATASET_META.keys())
         dataset_name = st.selectbox(
-            "选择 MM-SET-WASSA 预训练模型",
+            "Pretrained MM-SET-WASSA Model",
             options=ds_keys,
             index=1,
             format_func=lambda k: DATASET_META[k]["label"],
@@ -180,46 +611,56 @@ def main():
         meta = DATASET_META[dataset_name]
 
         input_mode = st.radio(
-            "选择输入方式",
-            options=["上传本地振动文件", "使用内置示例文件（一键试用）"],
+            "Input Source",
+            options=["Built-in Example (1-Click Demo)", "Upload Vibration File"],
             index=0,
         )
 
         uploaded_file = None
-        if input_mode == "上传本地振动文件":
+        if input_mode == "Upload Vibration File":
             uploaded_file = st.file_uploader(
-                "上传振动数据文件",
+                "Upload Vibration Signal",
                 type=["npy", "npz", "csv", "txt", "mat"],
-                help="支持 1D/多通道 .npy/.npz、带/不带表头的 .csv/.txt，以及 CWRU/通用 .mat 文件。",
+                help="Supports 1D/multi-channel .npy/.npz, delimited .csv/.txt, and CWRU/generic .mat files.",
             )
         else:
-            st.info(f"当前示例：**{meta['example_name']}**")
+            st.caption(f"Selected: **{meta['example_name']}**")
 
-        col_fs, col_rpm = st.columns(2)
-        with col_fs:
-            fs_val = int(st.number_input("采样率 (Hz)", min_value=256, max_value=200000, value=meta["default_fs"], step=100))
-        with col_rpm:
-            use_rpm = st.checkbox("输入转速算理论频", value=True)
-            rpm_val = float(st.number_input("转速 (RPM)", min_value=1.0, max_value=30000.0, value=meta["default_rpm"], step=50.0)) if use_rpm else None
+        fs_val = int(
+            st.number_input("Sampling Rate Fs (Hz)", min_value=256, max_value=200000, value=meta["default_fs"], step=100)
+        )
+        use_rpm = st.checkbox("Compute Theoretical Kinematics (RPM)", value=True)
+        rpm_val = (
+            float(st.number_input("Shaft Speed (RPM)", min_value=1, max_value=30000, value=int(meta["default_rpm"]), step=50))
+            if use_rpm
+            else None
+        )
 
-        question_in = st.text_input("诊断提问", value=mm.STATUS_QUESTION)
-        run_clicked = st.button("🔍 开始诊断与知识库检索", type="primary", width="stretch")
+        question_in = st.text_input("Diagnostic Prompt", value=DEFAULT_EN_QUESTION)
+        run_clicked = st.button("🔍 Run Diagnosis & KB Retrieval", type="primary", width="stretch")
 
         st.divider()
         st.markdown(
-            "**4 套主实验五折精度**\n"
-            "- HIT (3类)：`100.00%`\n"
-            "- CWRU (4类)：`98.86%`\n"
-            "- HUB (9类)：`96.69%`\n"
-            "- Simulation (4类)：`97.25%`"
+            "**5-Fold Leak-Free Accuracy**  \n"
+            "HIT: `100.00%` · CWRU: `98.86%`  \n"
+            "HUB: `96.69%` · Sim: `97.25%`"
         )
+        st.caption("Tip: Collapse sidebar («) for wide paper screenshots.")
+
+    # Auto-load built-in CWRU demonstration on initial open
+    if st.session_state.diag_result is None and not run_clicked:
+        ex_path = meta["example"]
+        if ex_path.is_file():
+            with st.spinner(f"Initializing MM-SET-WASSA demo ({ex_path.name})..."):
+                res = execute_diagnosis(ex_path, ex_path.name, dataset_name, fs_val, rpm_val, question_in)
+                _store_diagnosis(res)
 
     if run_clicked:
-        if input_mode == "上传本地振动文件":
+        if input_mode == "Upload Vibration File":
             if uploaded_file is None:
-                st.warning("请先在左侧上传一个振动数据文件（或切换为「使用内置示例文件」一键体验）。")
+                st.warning("Please upload a vibration signal file in the sidebar (or switch to Built-in Example).")
             else:
-                with st.spinner("正在执行 SET 同步提取时频分析、多模态神经网络推理与知识库检索..."):
+                with st.spinner("Running SET time-frequency extraction, multimodal inference, and KB retrieval..."):
                     suffix = Path(uploaded_file.name).suffix or ".npy"
                     with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tf:
                         tf.write(uploaded_file.getbuffer())
@@ -228,94 +669,88 @@ def main():
                         res = execute_diagnosis(tmp_path, uploaded_file.name, dataset_name, fs_val, rpm_val, question_in)
                     finally:
                         tmp_path.unlink(missing_ok=True)
-                    if st.session_state.diag_result is not None:
-                        st.session_state.prev_record = st.session_state.diag_result["record"]
-                    st.session_state.diag_result = res
-                    rec = res["record"]
-                    st.session_state.chat_messages = [
-                        {"role": "assistant", "content": (
-                            f"已完成文件 `{uploaded_file.name}` 的多模态 SET 诊断：判断状态为 **{rec['pred_cn']}**（融合置信度 **{rec['confidence_pct']:.2f}%**）。"
-                            "你可以点击下方快捷按钮或直接输入问题追问依据、机理文献或运维建议。"
-                        )}
-                    ]
+                    _store_diagnosis(res)
         else:
             ex_path = meta["example"]
-            with st.spinner(f"正在诊断内置示例 {ex_path.name} ..."):
+            with st.spinner(f"Running MM-SET-WASSA on {ex_path.name}..."):
                 res = execute_diagnosis(ex_path, ex_path.name, dataset_name, fs_val, rpm_val, question_in)
-                if st.session_state.diag_result is not None:
-                    st.session_state.prev_record = st.session_state.diag_result["record"]
-                st.session_state.diag_result = res
-                rec = res["record"]
-                st.session_state.chat_messages = [
-                    {"role": "assistant", "content": (
-                        f"已完成示例文件 `{ex_path.name}` 的多模态 SET 诊断：判断状态为 **{rec['pred_cn']}**（融合置信度 **{rec['confidence_pct']:.2f}%**）。"
-                        "可继续在下方追问物理依据、文献出处或与上一份文件对比。"
-                    )}
-                ]
+                _store_diagnosis(res)
+
+    # Compact Header
+    st.markdown(
+        """
+        <div class="mm-header">
+          <div class="mm-title">⚙️ MM-SET-WASSA: Multimodal Bearing Fault Diagnosis &amp; Knowledge-Grounded QA</div>
+          <div class="mm-sub">5-View SET · Causal Decoder · Multi-RBF · Offline KB</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
     res = st.session_state.diag_result
     if res is None:
-        st.info("👈 请在左侧上传一个振动文件（或选择「使用内置示例文件」），然后点击 **「🔍 开始诊断与知识库检索」**。")
+        st.info("Select a built-in example or upload a vibration file in the sidebar and click Run Diagnosis.")
         return
 
     rec = res["record"]
-    ev = rec["evidence"]
 
-    # 1. 顶部核心指标卡片
-    c1, c2, c3, c4 = st.columns(4)
-    c1.metric("诊断状态", f"{rec['pred_cn']}", f"原始标签: {rec['pred_label']}")
-    c2.metric("综合融合置信度", f"{rec['confidence_pct']:.2f}%")
-    c3.metric("SET 对数主峰", f"{ev['set_log_peak_hz']} Hz", f"FFT 主峰 {ev['fft_peak_hz']} Hz")
-    c4.metric("通道与采样率", f"{ev['n_active_channels']} ch", f"{ev['eff_fs']:,} Hz")
+    # Row 1: Single-line KPI + Top-3 Probability Strip
+    st.markdown(render_kpi_strip_html(res), unsafe_allow_html=True)
 
-    # 2. Top-3 置信度条
-    st.subheader("Top-3 类别融合概率分布")
-    prob_cols = st.columns(len(rec["top_probs"]))
-    for col, item in zip(prob_cols, rec["top_probs"]):
-        with col:
-            st.write(f"**{item['cn_name']}** (`{item['label']}`) — **{item['prob_pct']:.2f}%**")
-            st.progress(min(1.0, max(0.0, item["prob_pct"] / 100.0)))
+    # Row 2: Side-by-Side 2-Column Main Output Canvas (Zero Overflow)
+    left_col, right_col = st.columns([1.14, 0.86], gap="small")
+    with left_col:
+        fig = render_live_signal_analysis_figure(
+            res["wave_arr"],
+            res["valid_ch"],
+            res["fs"],
+            mm,
+            title_prefix=f"{res['display_name']}  |  Diagnosis: {rec['pred_en']} ({rec['confidence_pct']:.2f}%)",
+        )
+        st.pyplot(fig, width="stretch")
+        plt.close(fig)
+        st.markdown(render_evidence_kinematics_html(res), unsafe_allow_html=True)
 
-    # 3. 实测三联物理图（时域 + FFT + SET 时频脊线图）
-    st.subheader("实测信号时域波形 / FFT 频谱 / SET 同步提取时频脊线图")
-    fig = render_live_signal_analysis_figure(
-        res["wave_arr"], res["valid_ch"], res["fs"], mm,
-        title_prefix=f"{res['display_name']} | 诊断结果：{rec['pred_cn']} ({rec['confidence_pct']:.2f}%)",
-    )
-    st.pyplot(fig, width="stretch")
-    plt.close(fig)
+    with right_col:
+        st.markdown(render_knowledge_panel_html(res), unsafe_allow_html=True)
 
-    # 4. 完整诊断报告与知识库文献依据
-    st.subheader("完整诊断依据、机理分析与学术文献支撑")
-    st.markdown(format_report_markdown(rec, res["load_note"]))
-
-    # 5. 多轮追问区
-    st.divider()
-    st.subheader("💬 多轮诊断追问（实时调用本地轴承知识库与文献库）")
-
-    q_cols = st.columns(4)
+    # Row 3: Compact Inline Interactive Knowledge-Base Follow-up QA (No sticky stBottom footer)
+    st.markdown('<div class="mm-qa-hdr">💬 Interactive Knowledge-Base Follow-up QA</div>', unsafe_allow_html=True)
+    q_cols = st.columns(4, gap="small")
     quick_q = None
-    if q_cols[0].button("📌 追问物理依据", width="stretch"):
-        quick_q = "为什么给出这个判断？有哪些具体谱峰和物理依据？"
-    if q_cols[1].button("📚 追问机理与文献", width="stretch"):
-        quick_q = "这个故障的物理机理是什么？知识库里有哪些文献支撑？"
-    if q_cols[2].button("🛠️ 追问运维建议与边界", width="stretch"):
-        quick_q = "下一步应该怎么复查和维修？有哪些局限或边界？"
-    if q_cols[3].button("⚖️ 与上一文件对比", width="stretch"):
-        quick_q = "和上一条诊断记录对比一下"
+    if q_cols[0].button("📌 Physical Evidence", width="stretch"):
+        quick_q = "What are the quantitative spectral peaks and physical evidence supporting this diagnosis?"
+    if q_cols[1].button("📚 Mechanism & Literature", width="stretch"):
+        quick_q = "Explain the bearing fault mechanism and cite supporting peer-reviewed literature."
+    if q_cols[2].button("🛠️ Maintenance & Scope", width="stretch"):
+        quick_q = "What field verification, maintenance actions, and diagnostic caveats apply?"
+    if q_cols[3].button("⚖️ Compare Previous", width="stretch"):
+        quick_q = "Compare this diagnosis with the previous vibration record."
 
-    for m in st.session_state.chat_messages:
-        with st.chat_message(m["role"]):
-            st.markdown(m["content"])
+    with st.form("qa_inline_form", clear_on_submit=True, border=False):
+        in_col, btn_col = st.columns([5.8, 1.0], gap="small")
+        with in_col:
+            typed_q = st.text_input(
+                "Follow-up question",
+                placeholder="Ask a follow-up question (e.g., Explain BPFI sidebands, spectral peaks, or maintenance action)...",
+                label_visibility="collapsed",
+            )
+        with btn_col:
+            submitted = st.form_submit_button("Ask KB", width="stretch")
 
-    user_q = st.chat_input("输入追问，例如：为什么这样判断？BPFI 是什么？需要停机维修吗？")
-    active_q = quick_q or user_q
+    active_q = quick_q or (typed_q.strip() if submitted and typed_q.strip() else None)
     if active_q:
         engine = load_engine(res["dataset"])
         ans = engine.answer_followup(rec, active_q, prev_record=st.session_state.prev_record)
-        st.session_state.chat_messages.append({"role": "user", "content": active_q})
-        st.session_state.chat_messages.append({"role": "assistant", "content": ans})
-        st.rerun()
+        st.session_state.qa_last_q = active_q
+        st.session_state.qa_last_a = ans
+
+    if st.session_state.qa_last_a:
+        q_html = f'<div class="mm-qa-q"><strong>Q:</strong> {_e(st.session_state.qa_last_q)}</div>' if st.session_state.qa_last_q else ""
+        st.markdown(
+            f'<div class="mm-qa-wrap">{q_html}<div><strong>A:</strong> {_md_inline_to_html(st.session_state.qa_last_a)}</div></div>',
+            unsafe_allow_html=True,
+        )
 
 
 if __name__ == "__main__":

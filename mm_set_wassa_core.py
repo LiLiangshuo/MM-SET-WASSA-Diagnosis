@@ -2366,13 +2366,50 @@ def write_markdown_summary(all_results: dict[str, dict[str, Any]], out_path: Pat
 # 八-B、诊断文本生成 + 轴承知识库检索与多轮对话引擎（接入已训练 MM-SET-WASSA 权重）
 # ==============================================================================
 
+LABEL_DISPLAY_EN = {
+    "healthy": "Healthy", "inner": "Inner Race Fault", "outer": "Outer Race Fault",
+    "ball": "Rolling Element Fault", "combined": "Compound Fault",
+    "健康": "Healthy", "内圈故障": "Inner Race Fault", "外圈故障": "Outer Race Fault",
+    "H": "Healthy", "I": "Severe Inner Race", "O": "Severe Outer Race",
+    "B": "Severe Ball Fault", "C": "Severe Compound",
+    "0.5X_I": "Moderate Inner Race", "0.5X_O": "Moderate Outer Race",
+    "0.5X_B": "Moderate Ball Fault", "0.5X_C": "Moderate Compound",
+    "NC": "Normal (NC)", "IF0.2": "Inner Fault 0.2 mm", "IF0.4": "Inner Fault 0.4 mm", "IF0.6": "Inner Fault 0.6 mm",
+    "OF0.2": "Outer Fault 0.2 mm", "OF0.4": "Outer Fault 0.4 mm", "OF0.6": "Outer Fault 0.6 mm",
+    "RF0.2": "Ball Fault 0.2 mm", "RF0.4": "Ball Fault 0.4 mm", "RF0.6": "Ball Fault 0.6 mm",
+    "Healthy": "Healthy",
+    "Unbalance_3g": "Rotor Unbalance (3g)", "Unbalance_5g": "Rotor Unbalance (5g)",
+    "Bolt_A_50": "Bolt A Loose 50%", "Bolt_A_100": "Bolt A Loose 100%",
+    "Bolt_B_50": "Bolt B Loose 50%", "Bolt_B_100": "Bolt B Loose 100%",
+    "Coupler_wear": "Coupler Wear",
+}
+
+
+def get_english_label(raw_label: str) -> str:
+    return LABEL_DISPLAY_EN.get(str(raw_label), str(raw_label))
+
+
+LABEL_CODE_EN = {
+    "健康": "H",
+    "内圈故障": "IF",
+    "外圈故障": "OF",
+}
+
+
+def get_label_code(raw_label: str) -> str:
+    s = str(raw_label)
+    if s in LABEL_CODE_EN:
+        return LABEL_CODE_EN[s]
+    return re.sub(r"[\u4e00-\u9fff]+", "", s).strip() or get_english_label(s)
+
+
 INTENT_ROUTES: tuple[tuple[str, str], ...] = (
-    ("对比", r"比较|对比|上一个|前一条|另一段|两段|上一条"),
-    ("建议", r"建议|维修|检修|停机|处理|怎么办|寿命|多久|风险|安全|继续运行|严重|复查|限制"),
-    ("原理", r"原理|机理|什么意思|什么是|为何|边带|定义|公式|BPFI|BPFO|BSF|FTF|文献|知识库|出处"),
-    ("条件", r"转速|采样率|工况|多少赫兹|窗长|通道|参数|配置"),
-    ("依据", r"为什么|依据|判断的|谱峰|哪个峰|证据|怎么看|怎么知道|特征|峭度|RMS|SET|包络"),
-    ("状态", r"状态|结果|健康|故障|总结|正常|结论|报告|诊断"),
+    ("compare", r"compare|comparison|previous|last|other|versus|vs|对比|比较|上一"),
+    ("maintenance", r"maint|repair|advice|recommend|action|shutdown|rul|life|limit|caveat|risk|safe|severity|建议|维修|边界|寿命|限制"),
+    ("mechanism", r"mechanism|principle|physics|formula|bpfi|bpfo|bsf|ftf|sideband|literature|paper|reference|citation|knowledge|why.*occur|原理|机理|文献|知识|公式"),
+    ("conditions", r"condition|rpm|speed|sampling|rate|window|channel|parameter|config|setup|采样|转速|通道|参数|条件"),
+    ("evidence", r"evidence|why|basis|peak|kurtosis|rms|crest|set|fft|envelope|feature|how.*judge|依据|谱峰|证据|特征|峭度"),
+    ("status", r"status|result|state|health|fault|summary|diagnos|report|conclusion|状态|结果|诊断|结论"),
 )
 
 
@@ -2381,29 +2418,29 @@ def classify_question_intent(question: str) -> str:
     for topic, pat in INTENT_ROUTES:
         if re.search(pat, q, re.I):
             return topic
-    return "状态"
+    return "status"
 
 
 def infer_fault_family_and_severity(raw_label: str) -> tuple[str, str]:
-    """将全 7 套数据集的任意细粒度标签映射到标准故障机理家族与严重度说明。"""
+    """Map any fine-grained label across all 7 datasets to canonical fault family and English severity tag."""
     lb = str(raw_label).strip()
     low = lb.lower()
     severity = ""
     if lb.startswith("0.5X_"):
-        severity = "中度损伤（0.5× 裂纹/损伤等级）"
+        severity = "Moderate severity (0.5×)"
     elif lb in ("I", "O", "B", "C"):
-        severity = "重度损伤（1.0× 裂纹/损伤等级）"
+        severity = "Severe damage (1.0×)"
     elif re.search(r"0\.[246]", lb):
         mm_val = re.search(r"(0\.[246])", lb).group(1)
-        severity = f"局部裂纹尺寸 {mm_val} mm"
+        severity = f"Crack size {mm_val} mm"
     elif "100" in lb:
-        severity = "100% 完全松动等级"
+        severity = "100% full looseness"
     elif "50" in lb:
-        severity = "50% 局部松动等级"
+        severity = "50% partial looseness"
     elif "5g" in low:
-        severity = "5 g 较重不平衡配重等级"
+        severity = "5 g unbalance level"
     elif "3g" in low:
-        severity = "3 g 轻中度不平衡配重等级"
+        severity = "3 g unbalance level"
 
     if low in ("healthy", "h", "nc", "normal") or "健康" in lb:
         return "healthy", severity
@@ -2520,18 +2557,26 @@ class BearingKnowledgeRetriever:
         ranked = sorted(hits.values(), key=lambda x: (-x[0], x[1]["id"]))
         return [rec for _, rec in ranked[:limit]]
 
-    @staticmethod
-    def _format_lit_row(row: sqlite3.Row) -> dict[str, Any]:
+    def _format_lit_row(self, row: sqlite3.Row) -> dict[str, Any]:
+        lit_en_map = self.kb.get("literature_en", {})
+        eid = row["id"]
+        stmt_en = lit_en_map.get(eid)
+        raw_loc = str(row["locator"] or "")
+        clean_loc = raw_loc.replace("（出版商节选）", " (Publisher excerpt)").replace("出版商节选", "Publisher excerpt")
+        clean_loc = re.sub(r"[\u4e00-\u9fff]+", "", clean_loc).strip(" ()（）;,")
+        conds = [c for c in json.loads(row["conditions_json"]) if not re.search(r"[\u4e00-\u9fff]", str(c))]
+        lims = [l for l in json.loads(row["limitations_json"]) if not re.search(r"[\u4e00-\u9fff]", str(l))]
         return {
-            "id": row["id"],
+            "id": eid,
             "kind": row["kind"],
-            "statement": row["statement"],
-            "conditions": json.loads(row["conditions_json"]),
-            "limitations": json.loads(row["limitations_json"]),
+            "statement": stmt_en if stmt_en else row["statement"],
+            "has_en": bool(stmt_en),
+            "conditions": conds,
+            "limitations": lims,
             "source_title": row["source_title"],
             "venue": row["venue"],
             "year": row["year"],
-            "locator": row["locator"],
+            "locator": clean_loc or "Abstract / Main text",
             "doi": row["doi"],
             "url": row["evidence_url"],
         }
@@ -2539,21 +2584,27 @@ class BearingKnowledgeRetriever:
     def retrieve_for_diagnosis(self, dataset: str, raw_label: str, *, question: str = "",
                                rpm: float | None = None, geometry: dict[str, float] | None = None,
                                top_k_lit: int = 3) -> dict[str, Any]:
-        """根据模型诊断结果、数据集与用户提问，联合检索机理规则、运动学理论频与学术文献证据。"""
+        """Retrieve English fault rules, theoretical bearing kinematics, and peer-reviewed literature entries."""
         family_key, severity = infer_fault_family_and_severity(raw_label)
         fam = self.kb.get("fault_families", {}).get(family_key, {})
         rule_ids = list(fam.get("rule_ids", ["K07"]))
         rules_map = self.kb.get("rules", {})
         matched_rules = [rules_map[r] for r in rule_ids if r in rules_map]
 
-        # 合并故障关键词 + 用户提问中的专业关键词
         kws = list(fam.get("kb_keywords", []))
-        for extra in ("BPFI", "BPFO", "BSF", "FTF", "包络", "边带", "阶次", "滑移", "变转速", "RUL", "CWRU", "Ottawa"):
-            if extra.lower() in (question or "").lower() or extra in (dataset or ""):
-                if extra not in kws:
-                    kws.append(extra)
+        kw_map = {
+            "bpfi": "BPFI", "bpfo": "BPFO", "bsf": "BSF", "ftf": "FTF",
+            "envelope": "包络谱", "sideband": "边带", "order": "阶次",
+            "slip": "滑移", "kurtosis": "峭度", "cwru": "CWRU", "ottawa": "Ottawa",
+        }
+        q_low = (question or "").lower()
+        for en_k, db_k in kw_map.items():
+            if en_k in q_low or en_k in (dataset or "").lower():
+                if db_k not in kws:
+                    kws.append(db_k)
 
-        lit_entries = self.search_literature(keywords=kws, rule_ids=rule_ids, limit=top_k_lit)
+        raw_lits = self.search_literature(keywords=kws, rule_ids=rule_ids, limit=max(top_k_lit * 3, 9))
+        lit_entries = [l for l in raw_lits if l.get("has_en")][:top_k_lit]
 
         ds_prof = self.kb.get("dataset_profiles", {}).get(dataset, {})
         eff_geom = geometry if geometry is not None else ds_prof.get("geometry")
@@ -2561,7 +2612,8 @@ class BearingKnowledgeRetriever:
 
         return {
             "family_key": family_key,
-            "family_cn": fam.get("cn_name", LABEL_DISPLAY_CN.get(raw_label, raw_label)),
+            "family_en": fam.get("en_name", get_english_label(raw_label)),
+            "family_cn": fam.get("en_name", get_english_label(raw_label)),
             "severity": severity,
             "dataset_profile": ds_prof,
             "mechanism": fam.get("mechanism", ""),
@@ -2629,7 +2681,7 @@ class MMSetWASSADiagnosticEngine:
                  device: str = "auto"):
         self.ckpt_path = Path(ckpt_path)
         if not self.ckpt_path.is_file():
-            raise FileNotFoundError(f"未找到模型权重文件: {self.ckpt_path}")
+            raise FileNotFoundError(f"Checkpoint file not found: {self.ckpt_path}")
         self.dataset_name = dataset_name
         self.cfg = dict(CONFIG if cfg is None else cfg)
         self.device = torch.device(
@@ -2707,13 +2759,13 @@ class MMSetWASSADiagnosticEngine:
         a_t = torch.from_numpy(anc).to(self.device)
 
         cue = observation_cue([v[0] for v in views_use[:4]], ch_mask[0], eff_fs, int(self.cfg["TARGET_SAMPLE_RATE"]))
-        prompt_ids = make_prompt(self.dataset_name, question, self.vocab, evidence_cue=cue)
+        prompt_ids = make_prompt(self.dataset_name, STATUS_QUESTION, self.vocab, evidence_cue=cue)
 
-        # 1. 因果 Transformer 文本解码器自回归生成原生诊断词元序列
+        # 1. Causal Transformer autoregressive token decoding
         gen_out = self.decoder.generate_diagnosis_tokens(prompt_ids, z_t, a_t, self.vocab)
         dec_probs = self.decoder.predict_probs([prompt_ids], z_t, a_t, self.vocab).cpu().numpy()
 
-        # 2. 多块物理 RBF 核读出融合得到最终校准概率
+        # 2. Multi-block physical RBF kernel readout fusion
         blocks = _kernel_blocks(
             views_use, ch_mask, imp, amp,
             use_impulse=bool(self.cfg.get("USE_IMPULSE_DEMOD", True)),
@@ -2724,14 +2776,17 @@ class MMSetWASSADiagnosticEngine:
         order = np.argsort(probs_1d)[::-1]
         pred_idx = int(order[0])
         pred_label = self.classes[pred_idx]
-        pred_cn = LABEL_DISPLAY_CN.get(pred_label, pred_label)
+        pred_en = get_english_label(pred_label)
+        pred_code = get_label_code(pred_label)
         top_probs = [
-            {"label": self.classes[i], "cn_name": LABEL_DISPLAY_CN.get(self.classes[i], self.classes[i]),
+            {"label": self.classes[i], "code": get_label_code(self.classes[i]),
+             "cn_name": get_english_label(self.classes[i]),
+             "en_name": get_english_label(self.classes[i]),
              "prob_pct": round(float(probs_1d[i] * 100.0), 2)}
             for i in order[:min(3, len(self.classes))]
         ]
 
-        # 3. 量化物理证据提取（Hilbert 包络 / FFT 主峰 / SET 对数与线性主频带 / 通道 RMS 与峭度）
+        # 3. Quantitative physical signal evidence
         freq_grid, wav_grid = _effective_grids(eff_fs, int(self.cfg["TARGET_SAMPLE_RATE"]))
         active_ch = np.flatnonzero(ch_mask[0])
         mean_v = [v[0][ch_mask[0]].mean(axis=0) for v in views_use[:4]]
@@ -2747,8 +2802,12 @@ class MMSetWASSADiagnosticEngine:
         ch_kurt = [round(float(np.expm1(imp[0, ci, 0])), 2) for ci in active_ch]
         ch_crest = [round(float(np.expm1(imp[0, ci, 2])), 2) for ci in active_ch]
 
+        obs_cue_en = f"Env={env_vals.mean():.2f}, FFT={fft_peak_hz:.0f} Hz, SET-Log={set_log_hz:.0f} Hz, SET-Lin={set_lin_band[0]:.0f}–{set_lin_band[1]:.0f} Hz"
+        dec_state_en = get_english_label(gen_out["decoded_state"] or pred_label)
+        gen_out["en_summary"] = f"<state:{dec_state_en}> (causal NLL={-gen_out['mean_logprob']:.3f})"
+
         evidence = {
-            "obs_cue": cue,
+            "obs_cue": obs_cue_en,
             "env_min": round(float(env_vals.min()), 3),
             "env_max": round(float(env_vals.max()), 3),
             "fft_peak_hz": round(fft_peak_hz, 1),
@@ -2762,17 +2821,19 @@ class MMSetWASSADiagnosticEngine:
             "n_active_channels": sample["n_active_channels"],
         }
 
-        # 4. 轴承知识库 + SQLite 学术文献库联合检索
+        # 4. Bearing knowledge base & peer-reviewed literature retrieval
         kb_bundle = self.kb.retrieve_for_diagnosis(
             self.dataset_name, pred_label, question=question, rpm=rpm, geometry=geometry, top_k_lit=top_k_lit
         )
 
-        # 5. 组装结构化中文诊断报告文本
+        # 5. Structured English diagnostic record
         record = {
             "dataset": self.dataset_name,
             "sample_name": sample_name,
             "pred_label": pred_label,
-            "pred_cn": pred_cn,
+            "pred_code": pred_code,
+            "pred_en": pred_en,
+            "pred_cn": pred_en,
             "confidence_pct": round(float(probs_1d[pred_idx] * 100.0), 2),
             "top_probs": top_probs,
             "decoder_generated": gen_out,
@@ -2808,98 +2869,76 @@ class MMSetWASSADiagnosticEngine:
 
     @staticmethod
     def render_report(record: dict[str, Any]) -> str:
-        """结合神经因果解码输出、量化物理证据与检索到的轴承知识库/文献条目生成结构化中文诊断报告。"""
+        """Render concise English diagnostic report grounded in physical evidence and retrieved literature."""
         ev = record["evidence"]
         kb = record["knowledge"]
         gen = record["decoder_generated"]
-        top_str = "、".join(f"{t['cn_name']}({t['prob_pct']:.2f}%)" for t in record["top_probs"])
-        sev_str = f"（{kb['severity']}）" if kb.get("severity") else ""
-
+        top_str = ", ".join(f"{t['en_name']} ({t['prob_pct']:.2f}%)" for t in record["top_probs"])
+        sev_str = f" ({kb['severity']})" if kb.get("severity") else ""
         lines = [
-            f"【MM-SET-WASSA 多模态诊断报告 | {record['sample_name']}】",
-            f"1. 诊断结论：{record['pred_cn']} [{record['pred_label']}]{sev_str}，综合融合置信度 {record['confidence_pct']:.2f}%（Top-3：{top_str}）。",
-            f"   因果文本解码器原生输出：「{gen['raw_text']}」（观测线索 <obs>：{ev['obs_cue']}）。",
-            f"2. 物理信号证据：有效通道 {ev['n_active_channels']} 路（分析采样率 {ev['eff_fs']:,} Hz）；"
-            f"Hilbert 包络均值区间 {ev['env_min']}–{ev['env_max']}；FFT 最强谱峰 {ev['fft_peak_hz']} Hz；"
-            f"SET 对数频带主峰 {ev['set_log_peak_hz']} Hz，SET 等宽主共振带 {ev['set_lin_band_hz'][0]}–{ev['set_lin_band_hz'][1]} Hz；"
-            f"各通道物理 RMS={ev['ch_rms']}，峭度={ev['ch_kurtosis']}，峰值因子={ev['ch_crest_factor']}。",
+            f"[MM-SET-WASSA Diagnosis | {record['sample_name']}]",
+            f"1. Conclusion: {record['pred_en']}{sev_str}, confidence {record['confidence_pct']:.2f}% (Top-3: {top_str}).",
+            f"   Causal Decoder: {gen.get('en_summary', '')} | Obs Cue: {ev['obs_cue']}.",
+            f"2. Physical Evidence: {ev['n_active_channels']} ch @ {ev['eff_fs']:,} Hz; Hilbert Env {ev['env_min']}–{ev['env_max']}; "
+            f"FFT peak {ev['fft_peak_hz']} Hz; SET-Log peak {ev['set_log_peak_hz']} Hz; SET-Lin band {ev['set_lin_band_hz'][0]}–{ev['set_lin_band_hz'][1]} Hz; "
+            f"RMS={ev['ch_rms']}, Kurtosis={ev['ch_kurtosis']}, Crest={ev['ch_crest_factor']}.",
         ]
-        sec = 3
-        if kb.get("kinematics"):
-            kin = kb["kinematics"]
-            ord_s = "，".join(f"{k}={v}×" for k, v in kin["orders"].items())
-            if kin["freqs_hz"]:
-                hz_s = "，".join(f"{k}={v} Hz" for k, v in kin["freqs_hz"].items() if k != "f_r")
-                lines.append(f"{sec}. 轴承理论运动学先验（RPM={kin['rpm']}，转频 f_r={kin['freqs_hz']['f_r']} Hz）："
-                             f"理论阶次 {ord_s}；对应特征频率 {hz_s}。")
-            else:
-                lines.append(f"{sec}. 轴承理论运动学先验（无实测 RPM，仅给无量纲阶次）：{ord_s}。")
-            sec += 1
         if kb.get("mechanism"):
-            lines.append(f"{sec}. 知识库机理分析（{kb['family_cn']}）：{kb['mechanism']}")
-            sec += 1
-        if kb.get("rules"):
-            r_txt = "；".join(f"[{r['id']} {r['title']}] {r['kinematic_formula']}" for r in kb["rules"][:3])
-            lines.append(f"   关联物理规则：{r_txt}。")
+            lines.append(f"3. Mechanism ({kb['family_en']}): {kb['mechanism']}")
         if kb.get("literature"):
-            lines.append(f"{sec}. 检索到的学术文献支撑（bearing_literature.sqlite3）：")
+            lines.append("4. Retrieved Literature:")
             for idx, lit in enumerate(kb["literature"], 1):
-                lines.append(f"   ({idx}) [{lit['id']}] {lit['statement']} —— 出处：{lit['source_title']} ({lit['year']}, {lit['locator']})")
-            sec += 1
-        if kb.get("verification") or kb.get("maintenance"):
-            lines.append(f"{sec}. 核验与运维建议：{kb.get('verification', '')} {kb.get('maintenance', '')}".strip())
+                lines.append(f"   ({idx}) [{lit['id']}] {lit['statement']} — {lit['source_title']} ({lit['year']})")
+        if kb.get("maintenance"):
+            lines.append(f"5. Action: {kb['maintenance']}")
         return "\n".join(lines)
 
     def answer_followup(self, record: dict[str, Any], question: str, *,
                         prev_record: dict[str, Any] | None = None) -> str:
-        """围绕当前诊断案例按意图路由生成针对性中文回复（支持知识库实时补充检索）。"""
+        """Route user follow-up questions to concise English grounded answers using live KB retrieval."""
         topic = classify_question_intent(question)
         ev = record["evidence"]
         kb = self.kb.retrieve_for_diagnosis(
             record["dataset"], record["pred_label"], question=question,
             rpm=record["knowledge"]["kinematics"]["rpm"] if record["knowledge"].get("kinematics") else None,
-            top_k_lit=3,
+            top_k_lit=2,
         )
-        if topic == "状态":
-            return record["report_text"]
-        if topic == "依据":
+        if topic == "evidence":
             return (
-                f"【诊断依据】模型将该信号判为「{record['pred_cn']}」（置信度 {record['confidence_pct']:.2f}%）。"
-                f"核心实测物理证据：SET 同步提取对数频带主峰位于 {ev['set_log_peak_hz']} Hz、等宽主共振带位于 "
-                f"{ev['set_lin_band_hz'][0]}–{ev['set_lin_band_hz'][1]} Hz，FFT 主峰 {ev['fft_peak_hz']} Hz，"
-                f"Hilbert 包络范围 {ev['env_min']}–{ev['env_max']}，各通道 RMS={ev['ch_rms']}、峭度={ev['ch_kurtosis']}、"
-                f"峰值因子={ev['ch_crest_factor']}，并经 2D SET 时频图卷积与多块物理核读出联合确认。"
+                f"**Physical Evidence ({record['pred_en']}, {record['confidence_pct']:.2f}%):** "
+                f"SET log-band peaks at **{ev['set_log_peak_hz']} Hz** (linear resonance band **{ev['set_lin_band_hz'][0]}–{ev['set_lin_band_hz'][1]} Hz**), "
+                f"FFT peaks at **{ev['fft_peak_hz']} Hz**, Hilbert envelope spans **{ev['env_min']}–{ev['env_max']}**, "
+                f"with channel RMS=`{ev['ch_rms']}`, kurtosis=`{ev['ch_kurtosis']}`, and crest factor=`{ev['ch_crest_factor']}` — "
+                f"corroborated jointly by the 2D SET CNN branch and multi-block RBF kernel readout."
             )
-        if topic == "原理":
-            rule_desc = "\n".join(f"  - [{r['id']}] {r['title']}（{r['kinematic_formula']}）：{r['description']}" for r in kb["rules"])
-            lit_desc = "\n".join(f"  - [{l['id']}] {l['statement']}（{l['source_title']}, {l['year']}）" for l in kb["literature"])
-            return f"【故障机理与知识库文献】\n{kb['mechanism']}\n适用物理规则：\n{rule_desc}\n文献依据：\n{lit_desc}"
-        if topic == "条件":
+        if topic == "mechanism":
+            rule_desc = "; ".join(f"**[{r['id']}] {r['title']}** (`{r['kinematic_formula']}`)" for r in kb["rules"][:2])
+            lit_desc = " ".join(f"**[{l['id']}]** {l['statement']} (*{l['source_title']}*, {l['year']})." for l in kb["literature"][:2])
+            return f"**Mechanism & Literature:** {kb['mechanism']} **Rules:** {rule_desc}. **References:** {lit_desc}"
+        if topic == "conditions":
             prof = kb.get("dataset_profile", {}).get("desc", record["dataset"])
             return (
-                f"【采集与分析条件】数据集配置：{prof}；当前样本 {record['sample_name']}，"
-                f"原始采样率 {ev['orig_fs']:,} Hz，分析采样率 {ev['eff_fs']:,} Hz，有效通道数 {ev['n_active_channels']}，"
-                f"单窗时长 {self.cfg['WINDOW_SECONDS']} s，SET 二维谱图规格 {self.cfg['SET_MAP_SHAPE'][0]}×{self.cfg['SET_MAP_SHAPE'][1]}。"
+                f"**Acquisition & Analysis Setup:** {prof}; sample `{record['sample_name']}`, "
+                f"original Fs={ev['orig_fs']:,} Hz → analysis Fs={ev['eff_fs']:,} Hz, {ev['n_active_channels']} active channel(s), "
+                f"window={self.cfg['WINDOW_SECONDS']} s, SET map={self.cfg['SET_MAP_SHAPE'][0]}×{self.cfg['SET_MAP_SHAPE'][1]}."
             )
-        if topic == "建议":
-            caveats = "；".join(r["caveat"].rstrip("。；") for r in kb["rules"][:2] if r.get("caveat"))
+        if topic == "maintenance":
+            caveats = " ".join(r["caveat"] for r in kb["rules"][:2] if r.get("caveat"))
             return (
-                f"【核验建议与边界说明】\n"
-                f"- 复核建议：{kb['verification']}\n"
-                f"- 运维建议：{kb['maintenance']}\n"
-                f"- 边界提示：{caveats}。（注：单窗诊断结果不直接等价于剩余使用寿命 RUL 预测，需结合连续退化趋势评估）。"
+                f"**Verification & Maintenance:** {kb['verification']} {kb['maintenance']} "
+                f"**Scope / Caveats:** {caveats} *(Single-window classification does not estimate RUL.)*"
             )
-        if topic == "对比":
+        if topic == "compare":
             if prev_record is None:
-                return f"当前会话仅诊断了 1 条记录（{record['sample_name']} → {record['pred_cn']}，{record['confidence_pct']:.2f}%），再录入一条即可对比。"
+                return f"**Comparison:** Only one record diagnosed in this session (`{record['sample_name']}` → **{record['pred_en']}**, {record['confidence_pct']:.2f}%). Upload a second file to compare."
             return (
-                f"【双记录对比】\n"
-                f"- 当前记录：{record['sample_name']} → {record['pred_cn']}（{record['confidence_pct']:.2f}%），"
-                f"SET 主峰 {ev['set_log_peak_hz']} Hz，峭度 {ev['ch_kurtosis']}。\n"
-                f"- 对比记录：{prev_record['sample_name']} → {prev_record['pred_cn']}（{prev_record['confidence_pct']:.2f}%），"
-                f"SET 主峰 {prev_record['evidence']['set_log_peak_hz']} Hz，峭度 {prev_record['evidence']['ch_kurtosis']}。"
+                f"**Cross-Record Comparison:** Current `{record['sample_name']}` → **{record['pred_en']}** ({record['confidence_pct']:.2f}%, SET peak {ev['set_log_peak_hz']} Hz, kurtosis `{ev['ch_kurtosis']}`) "
+                f"vs. Previous `{prev_record['sample_name']}` → **{prev_record['pred_en']}** ({prev_record['confidence_pct']:.2f}%, SET peak {prev_record['evidence']['set_log_peak_hz']} Hz, kurtosis `{prev_record['evidence']['ch_kurtosis']}`)."
             )
-        return record["report_text"]
+        return (
+            f"**Summary:** Classified as **{record['pred_en']}** ({record['confidence_pct']:.2f}%). "
+            f"SET dominant peak at {ev['set_log_peak_hz']} Hz, FFT peak at {ev['fft_peak_hz']} Hz. {kb['maintenance']}"
+        )
 
 
 # ==============================================================================

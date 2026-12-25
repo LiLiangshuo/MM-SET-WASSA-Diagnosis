@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""通用振动数据文件读取器（.npy/.npz/.csv/.txt/.mat）与实时 SET 时频诊断图生成器。"""
+"""Universal vibration file loader (.npy/.npz/.csv/.txt/.mat) & compact English live SET plot renderer."""
 
 from __future__ import annotations
 
@@ -16,11 +16,11 @@ from scipy.io import loadmat
 
 def load_vibration_file(file_path: str | Path, *, dataset_hint: str = "CWRU") -> tuple[np.ndarray, list[bool], str]:
     """
-    通用读取用户上传的振动信号文件：
-      - .npy / .npz : 支持 1D (N,) 或 2D (C, N) / (N, C)
-      - .csv / .txt : 自动兼容逗号/制表符/空白分隔并跳过文本表头
-      - .mat        : 优先兼容 CWRU (BA/DE/FE) 与常见结构字段，回退取最大数值矩阵
-    返回: (arr[C, N] float64, valid_channels, load_note)
+    Load user-uploaded vibration waveform files:
+      - .npy / .npz : 1D (N,) or 2D (C, N) / (N, C)
+      - .csv / .txt : auto-detect delimiter (comma/tab/space) and skip text headers
+      - .mat        : supports CWRU (BA/DE/FE) keys or largest numeric matrix
+    Returns: (arr[C, N] float64, valid_channels, load_note)
     """
     p = Path(file_path)
     suf = p.suffix.lower()
@@ -28,14 +28,18 @@ def load_vibration_file(file_path: str | Path, *, dataset_hint: str = "CWRU") ->
 
     if suf == ".npy":
         raw = np.load(p, allow_pickle=False)
-        note = f"NPY 数组 shape={tuple(raw.shape)}"
+        note = f"NPY array {tuple(raw.shape)}"
     elif suf == ".npz":
         z = np.load(p, allow_pickle=False)
-        arrs = [np.asarray(z[k]) for k in z.files if np.issubdtype(np.asarray(z[k]).dtype, np.number) and np.asarray(z[k]).size >= 256]
+        arrs = [
+            np.asarray(z[k])
+            for k in z.files
+            if np.issubdtype(np.asarray(z[k]).dtype, np.number) and np.asarray(z[k]).size >= 256
+        ]
         if not arrs:
-            raise ValueError("NPZ 文件中未找到有效振动数值数组（长度需 >= 256）。")
+            raise ValueError("No valid numeric vibration array (length >= 256) found in NPZ file.")
         raw = max(arrs, key=lambda a: a.size)
-        note = f"NPZ 数组 shape={tuple(raw.shape)}"
+        note = f"NPZ array {tuple(raw.shape)}"
     elif suf in (".csv", ".txt"):
         rows = []
         with p.open("r", encoding="utf-8", errors="ignore") as f:
@@ -51,10 +55,10 @@ def load_vibration_file(file_path: str | Path, *, dataset_hint: str = "CWRU") ->
                 if vals:
                     rows.append(vals)
         if not rows:
-            raise ValueError("CSV/TXT 文件中未解析到有效数值行。")
+            raise ValueError("No valid numeric rows could be parsed from the CSV/TXT file.")
         min_cols = min(len(r) for r in rows)
         raw = np.asarray([r[:min_cols] for r in rows], dtype=np.float64)
-        note = f"文本表格 ({raw.shape[0]} 行 × {raw.shape[1]} 列)"
+        note = f"Delimited table ({raw.shape[0]}×{raw.shape[1]})"
     elif suf == ".mat":
         d = loadmat(str(p), simplify_cells=True)
         cwru_map: dict[str, np.ndarray] = {}
@@ -75,7 +79,7 @@ def load_vibration_file(file_path: str | Path, *, dataset_hint: str = "CWRU") ->
                     ch_arrs.append(np.zeros(max_l, dtype=np.float64))
                     valid.append(False)
             arr = np.stack(ch_arrs, axis=0)
-            return arr, valid, f"MAT CWRU 通道 {list(cwru_map.keys())}, 长度={max_l}"
+            return arr, valid, f"MAT CWRU channels {list(cwru_map.keys())}, N={max_l}"
 
         cands = [
             np.asarray(v, dtype=np.float64)
@@ -84,26 +88,24 @@ def load_vibration_file(file_path: str | Path, *, dataset_hint: str = "CWRU") ->
             and np.issubdtype(v.dtype, np.number) and v.size >= 256
         ]
         if not cands:
-            raise ValueError("MAT 文件中未找到长度 >= 256 的数值振动矩阵。")
+            raise ValueError("No numeric vibration matrix (length >= 256) found in MAT file.")
         raw = max(cands, key=lambda a: a.size)
-        note = f"MAT 数值数组 shape={tuple(raw.shape)}"
+        note = f"MAT array {tuple(raw.shape)}"
     else:
-        raise ValueError(f"暂不支持的文件格式 `{suf}`，请上传 .npy / .npz / .csv / .txt / .mat 文件。")
+        raise ValueError(f"Unsupported file format '{suf}'. Please upload .npy, .npz, .csv, .txt, or .mat.")
 
     arr = np.asarray(raw, dtype=np.float64)
     if arr.ndim == 1:
         arr = arr[None, :]
     elif arr.ndim == 2:
-        # 若行数远大于列数且列数 <= 12，视为 (N, C) 转置为 (C, N)
         if arr.shape[0] > arr.shape[1] and arr.shape[1] <= 12:
             arr = arr.T
     else:
         arr = arr.reshape(-1)[None, :]
 
     if arr.shape[1] < 256:
-        raise ValueError(f"信号采样点数过短（当前仅 {arr.shape[1]} 点，要求至少 256 点）。")
+        raise ValueError(f"Signal length too short ({arr.shape[1]} samples; minimum required is 256).")
 
-    # 限制最多 6 通道，并自动剔除全零空通道
     arr = arr[:6].copy()
     valid = [bool(np.isfinite(arr[i]).any() and np.nanstd(arr[i]) > 1e-12) for i in range(arr.shape[0])]
     if not any(valid):
@@ -118,12 +120,15 @@ def render_live_signal_analysis_figure(
     mm_module: Any,
     title_prefix: str = "",
 ):
-    """为用户上传的振动信号生成三联高清物理诊断图：时域波形 + FFT 幅值谱 + SET 同步提取时频图。"""
-    plt.rcParams["font.sans-serif"] = [
-        "SimSun", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Serif CJK SC",
-        "WenQuanYi Zen Hei", "DejaVu Sans",
-    ]
-    plt.rcParams["axes.unicode_minus"] = False
+    """Render compact publication-grade 3-panel English diagnostic figure: Waveform | FFT | SET TFR."""
+    plt.rcParams.update({
+        "font.family": "sans-serif",
+        "font.sans-serif": ["DejaVu Sans", "Arial", "Liberation Sans"],
+        "axes.unicode_minus": False,
+        "axes.linewidth": 0.75,
+        "xtick.direction": "in",
+        "ytick.direction": "in",
+    })
 
     ch_idx = next((i for i, ok in enumerate(valid_channels) if ok), 0)
     x_raw = mm_module._fill_nonfinite(wave_arr[ch_idx])
@@ -132,19 +137,15 @@ def render_live_signal_analysis_figure(
     t = np.arange(len(x)) / float(fs)
     xn = (x - x.mean()) / max(float(x.std()), 1e-12)
 
-    # FFT 单边幅值谱
     taper = np.hanning(len(xn))
     freqs = np.fft.rfftfreq(len(xn), d=1.0 / float(fs))
     amp = 2.0 * np.abs(np.fft.rfft(xn * taper)) / max(float(taper.sum()), 1e-12)
 
-    # SET 同步提取时频图（取 64 个时间点以保证秒级响应）
     positions = np.linspace(0, len(xn) - 1, min(len(xn), 64), dtype=int)
     t_set = positions / float(fs)
     _, extracted, _, _ = mm_module.set_y(xn, positions=positions, amp_threshold=0.8)
     set_mag = np.abs(extracted)
-    hz_set = np.arange(set_mag.shape[0]) * (float(fs) / float(len(xn)))
 
-    # 将高频段折叠至 96 行以便网页高清渲染
     n_bins = min(96, set_mag.shape[0])
     edges = np.linspace(0, set_mag.shape[0], n_bins + 1, dtype=int)
     grid = np.stack([
@@ -153,39 +154,41 @@ def render_live_signal_analysis_figure(
     ])
     hz_grid = np.linspace(0.0, float(fs) / 2.0, n_bins)
 
-    fig, axes = plt.subplots(1, 3, figsize=(13.2, 3.6), dpi=160, gridspec_kw={"wspace": 0.28})
+    fig, axes = plt.subplots(1, 3, figsize=(10.6, 2.24), dpi=180, gridspec_kw={"wspace": 0.30})
 
-    # (a) 时域波形
+    # (a) Time-domain waveform
     ax0 = axes[0]
-    ax0.plot(t, x, color="#2563EB", lw=0.65)
-    ax0.set_title(f"(a) 时域振动波形 (Ch {ch_idx})", fontsize=10.0, fontweight="bold")
-    ax0.set_xlabel("Time / s", fontsize=8.8)
-    ax0.set_ylabel("Amplitude", fontsize=8.8)
-    ax0.grid(True, ls="--", lw=0.45, color="#CBD5E1")
-    ax0.tick_params(labelsize=8.0)
+    ax0.plot(t, x, color="#2563EB", lw=0.60)
+    ax0.set_title(f"(a) Waveform (Ch {ch_idx})", fontsize=8.8, fontweight="bold", pad=4)
+    ax0.set_xlabel("Time (s)", fontsize=7.8, labelpad=2)
+    ax0.set_ylabel("Amplitude", fontsize=7.8, labelpad=2)
+    ax0.grid(True, ls="--", lw=0.40, color="#CBD5E1")
+    ax0.tick_params(labelsize=7.2, top=True, right=True)
 
-    # (b) FFT 单边幅值谱
+    # (b) FFT single-sided spectrum
     ax1 = axes[1]
-    ax1.plot(freqs, amp, color="#DC2626", lw=0.8)
+    ax1.plot(freqs, amp, color="#DC2626", lw=0.75)
     pk_i = int(np.argmax(amp[1:]) + 1) if len(amp) > 2 else 0
-    ax1.axvline(freqs[pk_i], color="#1E293B", ls="--", lw=0.8, alpha=0.7)
-    ax1.set_title(f"(b) 单边 FFT 谱 (主峰 {freqs[pk_i]:.1f} Hz)", fontsize=10.0, fontweight="bold")
-    ax1.set_xlabel("Frequency / Hz", fontsize=8.8)
-    ax1.set_ylabel("Amplitude", fontsize=8.8)
+    ax1.axvline(freqs[pk_i], color="#1E293B", ls="--", lw=0.75, alpha=0.75)
+    ax1.set_title(f"(b) FFT Spectrum (Peak {freqs[pk_i]:.0f} Hz)", fontsize=8.8, fontweight="bold", pad=4)
+    ax1.set_xlabel("Frequency (Hz)", fontsize=7.8, labelpad=2)
+    ax1.set_ylabel("Magnitude", fontsize=7.8, labelpad=2)
     ax1.set_xlim(0, float(fs) / 2.0)
-    ax1.grid(True, ls="--", lw=0.45, color="#CBD5E1")
-    ax1.tick_params(labelsize=8.0)
+    ax1.grid(True, ls="--", lw=0.40, color="#CBD5E1")
+    ax1.tick_params(labelsize=7.2, top=True, right=True)
 
-    # (c) SET 同步提取时频图
+    # (c) SET Time-Frequency Ridge Map
     ax2 = axes[2]
     vmax = float(np.percentile(grid[grid > 0], 99.2)) if np.any(grid > 0) else 1.0
     ax2.pcolormesh(t_set, hz_grid, grid, cmap="jet", shading="auto", vmin=0.0, vmax=max(vmax, 1e-12))
-    ax2.set_title("(c) SET 同步提取时频脊线图", fontsize=10.0, fontweight="bold")
-    ax2.set_xlabel("Time / s", fontsize=8.8)
-    ax2.set_ylabel("Frequency / Hz", fontsize=8.8)
-    ax2.tick_params(labelsize=8.0)
+    ax2.set_title("(c) SET Ridge Map (TFR)", fontsize=8.8, fontweight="bold", pad=4)
+    ax2.set_xlabel("Time (s)", fontsize=7.8, labelpad=2)
+    ax2.set_ylabel("Frequency (Hz)", fontsize=7.8, labelpad=2)
+    ax2.tick_params(labelsize=7.2, top=True, right=True)
 
     if title_prefix:
-        fig.suptitle(title_prefix, fontsize=11.0, fontweight="bold", y=0.965)
-    fig.subplots_adjust(left=0.06, right=0.985, top=0.81, bottom=0.16)
+        fig.suptitle(title_prefix, fontsize=9.2, fontweight="bold", y=0.985, color="#0F172A")
+        fig.subplots_adjust(left=0.068, right=0.988, top=0.79, bottom=0.20)
+    else:
+        fig.subplots_adjust(left=0.068, right=0.988, top=0.88, bottom=0.20)
     return fig

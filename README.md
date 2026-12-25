@@ -1,29 +1,57 @@
-# MM-SET-WASSA：多模态同步提取变换轴承故障智能诊断与知识库问答系统
+# MM-SET-WASSA: Multimodal Synchroextracting-Transform Bearing Fault Diagnosis & Knowledge-Grounded QA
 
-本仓库为 **MM-SET-WASSA（Multimodal Synchroextracting-Transform WASSA）** 轴承故障诊断模型的完整可部署 Web 推理系统（支持 **Streamlit Community Cloud** 一键公网部署与本地运行）：
+[![Streamlit App](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://mm-set-wassa-diagnosis-mxmqufmjlym9tibjbdrvzz.streamlit.app/)
 
-- **5 视图多模态物理前端**：Hilbert 包络统计 + 192 频带 FFT + SET 对数/线性频带 + 64×48 二维 SET 时频脊线图 + 多频带高阶冲击统计与物理幅值；
-- **多模态神经架构 + 因果文本解码器**：`MultiViewWASSA` + `SetMapEncoder` + `SignalAligner` + `SignalTextDecoder`（自回归诊断词元解码）+ 多块物理 RBF 核读出融合；
-- **离线轴承机理与学术文献知识库**：内置 `K01`–`K09` 工程规则、BPFO/BPFI/BSF/FTF 运动学理论频率计算与 98 条同行评审文献 SQLite 检索库（零外部 API 依赖）；
-- **交互式诊断网页（`streamlit_app.py`）**：上传任意 `.npy` / `.npz` / `.csv` / `.txt` / `.mat` 振动数据文件，即可返回故障状态、Top-3 置信度、实测 SET 时频分析图、量化物理依据、文献出处及多轮追问对话。
+This repository hosts the complete deployable inference and web application for **MM-SET-WASSA** (*Multimodal Synchroextracting-Transform WASSA*), an explainable bearing fault diagnosis and knowledge-grounded question-answering system.
 
-## 内置 4 套预训练权重（无损轻量打包，总计 75.8 MB）
+**Live Interactive Demo:** https://mm-set-wassa-diagnosis-mxmqufmjlym9tibjbdrvzz.streamlit.app/
 
-| 数据集模型 | 类别数 | 诊断类别 | 五折防泄漏准确率 (%) | Macro-F1 (%) | 权重体积 |
+## Key Capabilities
+
+- **5-View Multimodal Physical Frontend**: Extracts Hilbert envelope statistics, 192-band FFT spectra, logarithmic & linear Synchroextracting Transform (SET) energy ridges, 2D `64×48` SET time-frequency ridge maps, and multi-band high-order impulsiveness features (RMS, kurtosis, crest factor).
+- **Multimodal Neural Architecture & Causal Text Decoder**: Combines `MultiViewWASSA`, `SetMapEncoder`, `SignalAligner`, an autoregressive `SignalTextDecoder`, and a multi-block physical RBF kernel readout for calibrated posterior probabilities.
+- **Offline Bearing Physics Knowledge Base & Literature Retrieval**: Integrates engineering rules (`K01`–`K09`), bearing kinematic frequency computation (`BPFO`, `BPFI`, `BSF`, `FTF` from geometry and RPM), and a local peer-reviewed SQLite literature database (`bearing_literature.sqlite3`) with zero external API dependencies.
+- **Single-Viewport Publication-Ready Web Dashboard (`streamlit_app.py`)**: Upload any `.npy`, `.npz`, `.csv`, `.txt`, or `.mat` vibration signal (or run built-in real examples) to view the predicted fault state, Top-3 calibrated probabilities, live 3-panel Time/FFT/SET plots, physical evidence, kinematics, literature citations, maintenance guidance, and interactive follow-up Q&A on a single screen.
+
+## Pretrained Models & 5-Fold Leak-Free Performance
+
+All four pretrained checkpoints are losslessly compressed (`float32` + `zlib`, `75.8 MB` total) and bundled directly under `checkpoints/`:
+
+| Dataset Model | Classes | Fault Categories | 5-Fold Accuracy (%) | 5-Fold Macro-F1 (%) | Checkpoint Size |
 | :--- | :---: | :--- | :---: | :---: | :---: |
-| **HIT** | 3 | 健康、内圈故障、外圈故障 | 100.00 ± 0.00 | 100.00 ± 0.00 | 16.0 MB |
-| **CWRU** | 4 | 健康、内圈、外圈、滚动体 | 98.86 ± 1.76 | 98.93 ± 1.58 | 14.3 MB |
-| **HUB** | 9 | 健康 + 中度/重度内圈/外圈/滚珠/复合 | 96.69 ± 4.41 | 96.37 ± 4.89 | 31.3 MB |
-| **Simulation** | 4 | 健康、内圈、外圈、滚动体 | 97.25 ± 3.37 | 97.23 ± 3.40 | 14.1 MB |
+| **HIT** | 3 | Healthy, Inner Race, Outer Race | 100.00 ± 0.00 | 100.00 ± 0.00 | 16.0 MB |
+| **CWRU** | 4 | Healthy, Inner Race, Outer Race, Rolling Element | 98.86 ± 1.76 | 98.93 ± 1.58 | 14.3 MB |
+| **HUB** | 9 | Healthy + Moderate (`0.5×`) & Severe (`1.0×`) Inner/Outer/Ball/Compound | 96.69 ± 4.41 | 96.37 ± 4.89 | 31.3 MB |
+| **Simulation** | 4 | Healthy, Inner Race, Outer Race, Rolling Element | 97.25 ± 3.37 | 97.23 ± 3.40 | 14.1 MB |
 
-## 一键部署到 Streamlit Community Cloud
+## Supported Vibration File Formats
 
-1. 将本仓库推送至你的 GitHub（仓库已直接包含 4 套精简权重、知识库与 Linux 中文字体配置 `packages.txt`）。
-2. 打开 [share.streamlit.io](https://share.streamlit.io/) → 点击 **Create app** → 选择本仓库、分支 `main`、主文件 **`streamlit_app.py`** → 点击 **Deploy!** 即可获得公网链接。
+- **`.npy` / `.npz`**: 1D `(N,)` or 2D `(C, N)` / `(N, C)` numeric arrays (auto-transposed when `C <= 12`).
+- **`.csv` / `.txt`**: Comma-, tab-, semicolon-, or whitespace-delimited numeric tables (text headers are skipped automatically).
+- **`.mat`**: Supports standard CWRU (`X*_BA_time`, `X*_DE_time`, `X*_FE_time`) keys as well as generic numeric vibration matrices.
 
-## 本地运行
+## Deployment & Local Usage
 
+### Option 1: Streamlit Community Cloud (1-Click Public Deployment)
+1. Fork or push this repository to GitHub.
+2. Open [share.streamlit.io](https://share.streamlit.io/), click **Create app**, choose this repository, branch `main`, and main file **`streamlit_app.py`**.
+3. Click **Deploy!** to obtain a public HTTPS endpoint.
+
+### Option 2: Run Locally
 ```bash
 pip install -r requirements.txt
 streamlit run streamlit_app.py
+```
+
+## Repository Structure
+
+```text
+├── streamlit_app.py              # Single-viewport English web dashboard & interactive QA
+├── mm_set_wassa_core.py          # MM-SET-WASSA model, SET frontend, causal decoder & KB retriever
+├── inference_utils.py            # Universal vibration file parser & 3-panel live plot renderer
+├── model_hub.py                  # Checkpoint resolver (local / HF Hub / GitHub Releases)
+├── checkpoints/                  # 4 losslessly packed pretrained checkpoints (HIT, CWRU, HUB, Simulation)
+├── knowledge_base/               # English bearing knowledge JSON & offline SQLite literature DB
+├── examples/                     # Built-in real vibration examples (.npy) for 1-click testing
+└── requirements.txt              # Python dependencies
 ```
