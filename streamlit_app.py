@@ -21,10 +21,11 @@ import mm_set_wassa_core as mm
 import inference_utils as iu
 from model_hub import get_checkpoint_path
 
-APP_VERSION = "2.1.0-en"
-if getattr(mm, "CORE_VERSION", None) != APP_VERSION:
+CORE_REQ_VERSION = "2.1.0-en"
+UI_VERSION = "2.1.1-en"
+if getattr(mm, "CORE_VERSION", None) != CORE_REQ_VERSION:
     mm = importlib.reload(mm)
-if getattr(iu, "UTILS_VERSION", None) != APP_VERSION:
+if getattr(iu, "UTILS_VERSION", None) != CORE_REQ_VERSION:
     iu = importlib.reload(iu)
 load_vibration_file = iu.load_vibration_file
 render_live_signal_analysis_figure = iu.render_live_signal_analysis_figure
@@ -325,16 +326,42 @@ CUSTOM_CSS = """
       font-size: 0.64rem;
       margin-top: 0.04rem;
   }
-  .mm-qa-wrap {
+  .mm-qa-history {
       background: #F8FAFC;
       border: 1px solid #CBD5E1;
       border-radius: 7px;
-      padding: 0.36rem 0.58rem;
+      padding: 0.34rem 0.56rem;
+      max-height: 132px;
+      overflow-y: auto;
+      scrollbar-width: thin;
       font-size: 0.71rem;
       line-height: 1.34;
       color: #0F172A;
   }
-  .mm-qa-wrap code {
+  .mm-qa-turn {
+      padding: 0.22rem 0;
+      border-bottom: 1px dashed #CBD5E1;
+  }
+  .mm-qa-turn:first-child {
+      padding-top: 0;
+  }
+  .mm-qa-turn:last-child {
+      padding-bottom: 0;
+      border-bottom: none;
+  }
+  .mm-qa-turn-tag {
+      display: inline-block;
+      font-size: 0.61rem;
+      font-weight: 700;
+      color: #1D4ED8;
+      background: #EFF6FF;
+      border: 1px solid #BFDBFE;
+      border-radius: 4px;
+      padding: 0 0.28rem;
+      margin-right: 0.28rem;
+      vertical-align: 1px;
+  }
+  .mm-qa-history code {
       font-size: 0.67rem;
       background: #E2E8F0;
       padding: 0.02rem 0.22rem;
@@ -343,7 +370,7 @@ CUSTOM_CSS = """
   .mm-qa-q {
       font-size: 0.69rem;
       color: #334155;
-      margin-bottom: 0.12rem;
+      margin-bottom: 0.08rem;
   }
   .mm-qa-hdr {
       font-size: 0.74rem;
@@ -351,6 +378,14 @@ CUSTOM_CSS = """
       color: #0F172A;
       margin-top: 0.04rem;
       margin-bottom: 0.02rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+  }
+  .mm-qa-meta {
+      font-size: 0.66rem;
+      font-weight: 500;
+      color: #64748B;
   }
   div[data-testid="stButton"] > button,
   div[data-testid="stFormSubmitButton"] > button {
@@ -374,7 +409,7 @@ CUSTOM_CSS = """
 
 
 @st.cache_resource(max_entries=2, show_spinner="Loading MM-SET-WASSA checkpoint and bearing knowledge base...")
-def load_engine(dataset_name: str, cache_ver: str = APP_VERSION) -> mm.MMSetWASSADiagnosticEngine:
+def load_engine(dataset_name: str, cache_ver: str = CORE_REQ_VERSION) -> mm.MMSetWASSADiagnosticEngine:
     _ = cache_ver
     ckpt_path = get_checkpoint_path(dataset_name)
     cfg = dict(mm.CONFIG)
@@ -583,12 +618,28 @@ def _store_diagnosis(res: dict[str, Any]):
     st.session_state.diag_result = res
     rec = res["record"]
     ev = rec["evidence"]
-    st.session_state.qa_last_q = "Initial Diagnosis Summary"
-    st.session_state.qa_last_a = (
-        f"Diagnosed `{res['display_name']}` ({res['dataset']}): **{rec['pred_en']}** "
-        f"(confidence **{rec['confidence_pct']:.2f}%**, SET log peak **{ev['set_log_peak_hz']} Hz**, "
-        f"FFT peak **{ev['fft_peak_hz']} Hz**). Click any quick-query button above or enter a custom question below."
-    )
+    st.session_state.qa_history = [
+        {
+            "tag": "Summary",
+            "q": "Initial Diagnosis Summary",
+            "a": (
+                f"Diagnosed `{res['display_name']}` ({res['dataset']}): **{rec['pred_en']}** "
+                f"(confidence **{rec['confidence_pct']:.2f}%**, SET log peak **{ev['set_log_peak_hz']} Hz**, "
+                f"FFT peak **{ev['fft_peak_hz']} Hz**). Click any quick-query button above or ask multiple follow-up questions below."
+            ),
+        }
+    ]
+
+
+def render_qa_history_html(history: list[dict[str, str]]) -> str:
+    blocks = []
+    # Display latest turn first so new answers appear immediately while keeping all earlier turns preserved below
+    for item in reversed(history):
+        tag_html = f'<span class="mm-qa-turn-tag">{_e(item.get("tag", "QA"))}</span>'
+        q_html = f'<div class="mm-qa-q">{tag_html}<strong>Q:</strong> {_e(item["q"])}</div>'
+        a_html = f'<div><strong>A:</strong> {_md_inline_to_html(item["a"])}</div>'
+        blocks.append(f'<div class="mm-qa-turn">{q_html}{a_html}</div>')
+    return f'<div class="mm-qa-history">{"".join(blocks)}</div>'
 
 
 def main():
@@ -600,21 +651,18 @@ def main():
     )
     st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
 
-    if st.session_state.get("ui_version") != APP_VERSION:
-        st.session_state.ui_version = APP_VERSION
+    if st.session_state.get("ui_version") != UI_VERSION:
+        st.session_state.ui_version = UI_VERSION
         st.session_state.diag_result = None
         st.session_state.prev_record = None
-        st.session_state.qa_last_q = ""
-        st.session_state.qa_last_a = ""
+        st.session_state.qa_history = []
 
     if "diag_result" not in st.session_state:
         st.session_state.diag_result = None
     if "prev_record" not in st.session_state:
         st.session_state.prev_record = None
-    if "qa_last_q" not in st.session_state:
-        st.session_state.qa_last_q = ""
-    if "qa_last_a" not in st.session_state:
-        st.session_state.qa_last_a = ""
+    if "qa_history" not in st.session_state:
+        st.session_state.qa_history = []
 
     with st.sidebar:
         st.markdown("### 1. Model & Signal Input")
@@ -731,8 +779,18 @@ def main():
     with right_col:
         st.markdown(render_knowledge_panel_html(res), unsafe_allow_html=True)
 
-    # Row 3: Compact Inline Interactive Knowledge-Base Follow-up QA (No sticky stBottom footer)
-    st.markdown('<div class="mm-qa-hdr">💬 Interactive Knowledge-Base Follow-up QA</div>', unsafe_allow_html=True)
+    # Row 3: Compact Inline Interactive Knowledge-Base Follow-up QA (Multi-Turn History Preserved)
+    n_user_turns = sum(1 for item in st.session_state.qa_history if item.get("tag") != "Summary")
+    qa_meta_txt = (
+        f"{n_user_turns} follow-up turn(s) saved · newest on top (scroll box for earlier turns)"
+        if n_user_turns > 0
+        else "Multi-turn history preserved inside the scrollable box below"
+    )
+    st.markdown(
+        f'<div class="mm-qa-hdr"><span>💬 Interactive Knowledge-Base Follow-up QA</span>'
+        f'<span class="mm-qa-meta">{_e(qa_meta_txt)}</span></div>',
+        unsafe_allow_html=True,
+    )
     q_cols = st.columns(4, gap="small")
     quick_q = None
     if q_cols[0].button("📌 Physical Evidence", width="stretch"):
@@ -745,7 +803,7 @@ def main():
         quick_q = "Compare this diagnosis with the previous vibration record."
 
     with st.form("qa_inline_form", clear_on_submit=True, border=False):
-        in_col, btn_col = st.columns([5.8, 1.0], gap="small")
+        in_col, btn_col, clr_col = st.columns([5.2, 0.9, 0.7], gap="small")
         with in_col:
             typed_q = st.text_input(
                 "Follow-up question",
@@ -754,20 +812,23 @@ def main():
             )
         with btn_col:
             submitted = st.form_submit_button("Ask KB", width="stretch")
+        with clr_col:
+            cleared = st.form_submit_button("Clear", width="stretch")
+
+    if cleared:
+        st.session_state.qa_history = [item for item in st.session_state.qa_history if item.get("tag") == "Summary"]
+        st.rerun()
 
     active_q = quick_q or (typed_q.strip() if submitted and typed_q.strip() else None)
     if active_q:
         engine = load_engine(res["dataset"])
         ans = engine.answer_followup(rec, active_q, prev_record=st.session_state.prev_record)
-        st.session_state.qa_last_q = active_q
-        st.session_state.qa_last_a = ans
+        turn_no = sum(1 for item in st.session_state.qa_history if item.get("tag") != "Summary") + 1
+        st.session_state.qa_history.append({"tag": f"Turn #{turn_no}", "q": active_q, "a": ans})
+        st.rerun()
 
-    if st.session_state.qa_last_a:
-        q_html = f'<div class="mm-qa-q"><strong>Q:</strong> {_e(st.session_state.qa_last_q)}</div>' if st.session_state.qa_last_q else ""
-        st.markdown(
-            f'<div class="mm-qa-wrap">{q_html}<div><strong>A:</strong> {_md_inline_to_html(st.session_state.qa_last_a)}</div></div>',
-            unsafe_allow_html=True,
-        )
+    if st.session_state.qa_history:
+        st.markdown(render_qa_history_html(st.session_state.qa_history), unsafe_allow_html=True)
 
 
 if __name__ == "__main__":
