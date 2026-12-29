@@ -21,9 +21,9 @@ import mm_set_wassa_core as mm
 import inference_utils as iu
 from model_hub import get_checkpoint_path
 
-CORE_REQ_VERSION = "2.1.0-en"
-UTILS_REQ_VERSION = "2.3.0-en"
-UI_VERSION = "2.3.0-en"
+CORE_REQ_VERSION = "2.4.0-en-0p1s"
+UTILS_REQ_VERSION = "2.4.0-en-0p1s"
+UI_VERSION = "2.4.0-en-0p1s"
 if getattr(mm, "CORE_VERSION", None) != CORE_REQ_VERSION:
     mm = importlib.reload(mm)
 if getattr(iu, "UTILS_VERSION", None) != UTILS_REQ_VERSION:
@@ -39,31 +39,31 @@ EXAMPLE_DIR = BASE_DIR / "examples"
 DEFAULT_EN_QUESTION = "Identify the bearing health state and summarize key physical evidence."
 
 DATASET_META = {
-    "HIT": {
-        "label": "HIT — Aero-Engine Bearing (3-Class: Healthy / Inner / Outer)",
-        "example": EXAMPLE_DIR / "HIT_inner_fault.npy",
-        "example_name": "HIT Inner Race Fault (HIT_inner_fault.npy)",
-        "default_fs": 12000,
-        "default_rpm": 3000,
-    },
     "CWRU": {
         "label": "CWRU — SKF 6205 Bearing (4-Class: Healthy / Inner / Outer / Ball)",
         "example": EXAMPLE_DIR / "CWRU_inner_fault.npy",
-        "example_name": "CWRU Inner Race Fault (CWRU_inner_fault.npy)",
+        "example_name": "CWRU Inner Race Fault (CWRU_inner_fault.npy, 0.1 s)",
         "default_fs": 12000,
         "default_rpm": 1750,
     },
     "HUB": {
         "label": "HUB — Tri-Axial Multi-Severity (9-Class: Healthy + 0.5x/1.0x Faults)",
         "example": EXAMPLE_DIR / "HUB_severe_inner_fault.npy",
-        "example_name": "HUB Severe Inner Race (HUB_severe_inner_fault.npy)",
+        "example_name": "HUB Severe Inner Race (HUB_severe_inner_fault.npy, 0.1 s)",
+        "default_fs": 12000,
+        "default_rpm": 1500,
+    },
+    "SDUST": {
+        "label": "SDUST — SKF 6205 Crack-Size (10-Class: NC + 0.2/0.4/0.6 mm)",
+        "example": EXAMPLE_DIR / "SDUST_inner_fault_0p4mm.npy",
+        "example_name": "SDUST Inner Fault 0.4 mm (SDUST_inner_fault_0p4mm.npy, 0.1 s)",
         "default_fs": 12000,
         "default_rpm": 1500,
     },
     "Simulation": {
         "label": "Simulation — Calibrated Bearing (4-Class: Healthy / Inner / Outer / Ball)",
         "example": EXAMPLE_DIR / "Simulation_outer_fault.npy",
-        "example_name": "Simulation Outer Race (Simulation_outer_fault.npy)",
+        "example_name": "Simulation Outer Race (Simulation_outer_fault.npy, 0.1 s)",
         "default_fs": 12000,
         "default_rpm": 1800,
     },
@@ -672,7 +672,7 @@ def main():
         dataset_name = st.selectbox(
             "Pretrained MM-SET-WASSA Model",
             options=ds_keys,
-            index=1,
+            index=0,
             format_func=lambda k: DATASET_META[k]["label"],
         )
         meta = DATASET_META[dataset_name]
@@ -708,9 +708,9 @@ def main():
 
         st.divider()
         st.markdown(
-            "**5-Fold Leak-Free Accuracy**  \n"
-            "HIT: `100.00%` · CWRU: `98.86%`  \n"
-            "HUB: `96.69%` · Sim: `97.25%`"
+            "**5-Fold Leak-Free Accuracy (0.1 s)**  \n"
+            "CWRU: `96.43%` · HUB: `94.86%`  \n"
+            "SDUST: `93.72%` · Sim: `97.33%`"
         )
         st.caption("Tip: Collapse sidebar («) for wide paper screenshots.")
 
@@ -748,7 +748,7 @@ def main():
         """
         <div class="mm-header">
           <div class="mm-title">⚙️ MM-SET-WASSA: Multimodal Bearing Fault Diagnosis &amp; Knowledge-Grounded QA</div>
-          <div class="mm-sub">5-View SET · Causal Decoder · Multi-RBF · Offline KB</div>
+          <div class="mm-sub">0.1 s Window · 5-View SET · Causal Decoder · Multi-RBF · Offline KB</div>
         </div>
         """,
         unsafe_allow_html=True,
@@ -773,6 +773,7 @@ def main():
             res["fs"],
             mm,
             title_prefix=f"{res['display_name']}  |  Diagnosis: {rec['pred_en']} ({rec['confidence_pct']:.2f}%)",
+            window_seconds=float(mm.CONFIG["WINDOW_SECONDS"]),
         )
         st.pyplot(fig, width="stretch")
         plt.close(fig)

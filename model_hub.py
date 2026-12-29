@@ -10,7 +10,7 @@ import urllib.request
 BASE_DIR = Path(__file__).resolve().parent
 LOCAL_CKPT_DIR = BASE_DIR / "checkpoints"
 
-SUPPORTED_DATASETS = ("HIT", "CWRU", "HUB", "Simulation")
+SUPPORTED_DATASETS = ("CWRU", "HUB", "SDUST", "Simulation")
 
 
 def get_checkpoint_path(dataset_name: str) -> Path:

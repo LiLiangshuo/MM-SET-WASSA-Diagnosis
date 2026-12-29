@@ -13,7 +13,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from scipy.io import loadmat
 
-UTILS_VERSION = "2.3.0-en"
+UTILS_VERSION = "2.4.0-en-0p1s"
 
 
 def load_vibration_file(file_path: str | Path, *, dataset_hint: str = "CWRU") -> tuple[np.ndarray, list[bool], str]:
@@ -36,10 +36,10 @@ def load_vibration_file(file_path: str | Path, *, dataset_hint: str = "CWRU") ->
         arrs = [
             np.asarray(z[k])
             for k in z.files
-            if np.issubdtype(np.asarray(z[k]).dtype, np.number) and np.asarray(z[k]).size >= 256
+            if np.issubdtype(np.asarray(z[k]).dtype, np.number) and np.asarray(z[k]).size >= 64
         ]
         if not arrs:
-            raise ValueError("No valid numeric vibration array (length >= 256) found in NPZ file.")
+            raise ValueError("No valid numeric vibration array (length >= 64) found in NPZ file.")
         raw = max(arrs, key=lambda a: a.size)
         note = f"NPZ array {tuple(raw.shape)}"
     elif suf in (".csv", ".txt"):
@@ -87,10 +87,10 @@ def load_vibration_file(file_path: str | Path, *, dataset_hint: str = "CWRU") ->
             np.asarray(v, dtype=np.float64)
             for k, v in d.items()
             if not k.startswith("__") and isinstance(v, np.ndarray)
-            and np.issubdtype(v.dtype, np.number) and v.size >= 256
+            and np.issubdtype(v.dtype, np.number) and v.size >= 64
         ]
         if not cands:
-            raise ValueError("No numeric vibration matrix (length >= 256) found in MAT file.")
+            raise ValueError("No numeric vibration matrix (length >= 64) found in MAT file.")
         raw = max(cands, key=lambda a: a.size)
         note = f"MAT array {tuple(raw.shape)}"
     else:
@@ -105,8 +105,8 @@ def load_vibration_file(file_path: str | Path, *, dataset_hint: str = "CWRU") ->
     else:
         arr = arr.reshape(-1)[None, :]
 
-    if arr.shape[1] < 256:
-        raise ValueError(f"Signal length too short ({arr.shape[1]} samples; minimum required is 256).")
+    if arr.shape[1] < 64:
+        raise ValueError(f"Signal length too short ({arr.shape[1]} samples; minimum required is 64).")
 
     arr = arr[:6].copy()
     valid = [bool(np.isfinite(arr[i]).any() and np.nanstd(arr[i]) > 1e-12) for i in range(arr.shape[0])]
@@ -121,6 +121,7 @@ def render_live_signal_analysis_figure(
     fs: int,
     mm_module: Any,
     title_prefix: str = "",
+    window_seconds: float = 0.1,
 ):
     """Render compact publication-grade 3-panel English diagnostic figure: Waveform | FFT | SET TFR."""
     plt.rcParams.update({
@@ -134,7 +135,7 @@ def render_live_signal_analysis_figure(
 
     ch_idx = next((i for i, ok in enumerate(valid_channels) if ok), 0)
     x_raw = mm_module._fill_nonfinite(wave_arr[ch_idx])
-    win_pts = min(len(x_raw), int(round(fs * 1.0)))
+    win_pts = min(len(x_raw), max(64, int(round(fs * float(window_seconds)))))
     x = x_raw[:win_pts]
     t = np.arange(len(x)) / float(fs)
     xn = (x - x.mean()) / max(float(x.std()), 1e-12)

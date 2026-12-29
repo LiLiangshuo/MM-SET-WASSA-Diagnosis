@@ -80,37 +80,33 @@ CONFIG: dict[str, Any] = {
     #                        同一原始记录切分/增强的全部样本绝不跨 Train/Val/Test 泄漏！
     #   - 若需切回原始数据集（D:\轴承\原始数据集轴承数据集），只需把各 path 与 type 改回 hit/cwru/hub/simulation_h5/sdust/ottawa/upatras
     "DATASET_REGISTRY": {
-        "HIT": {
-            "path": r"D:\轴承\增强轴承数据集\HIT",
-            "type": "augmented_folder",
-        },
         "CWRU": {
-            "path": r"D:\轴承\增强轴承数据集\CWRU",
+            "path": r"D:\轴承\增强轴承数据集_0p1s\CWRU",
             "type": "augmented_folder",
         },
         "HUB": {
-            "path": r"D:\轴承\增强轴承数据集\HUB",
-            "type": "augmented_folder",
-        },
-        "Simulation": {
-            "path": r"D:\轴承\增强轴承数据集\Simulation",
+            "path": r"D:\轴承\增强轴承数据集_0p1s\HUB",
             "type": "augmented_folder",
         },
         "SDUST": {
-            "path": r"D:\轴承\增强轴承数据集\SDUST",
+            "path": r"D:\轴承\增强轴承数据集_0p1s\SDUST",
+            "type": "augmented_folder",
+        },
+        "Simulation": {
+            "path": r"D:\轴承\增强轴承数据集_0p1s\Simulation",
             "type": "augmented_folder",
         },
         "Ottawa": {
-            "path": r"D:\轴承\增强轴承数据集\Ottawa",
-            "type": "augmented_folder",
+            "path": r"D:\轴承\原始数据集轴承数据集\Ottawa-HuanHuang时变转速条件下采集的轴承振动数据",
+            "type": "ottawa",
         },
         "UPATRAS": {
-            "path": r"D:\轴承\增强轴承数据集\UPATRAS",
-            "type": "augmented_folder",
+            "path": r"D:\轴承\原始数据集轴承数据集\UPATRAS_rotating_machinery_dataset",
+            "type": "upatras",
         },
     },
-    # 本次需要运行五折交叉验证的数据集列表（可删减为单个或多个）
-    "ACTIVE_DATASETS": ["HIT", "CWRU", "HUB", "Simulation", "SDUST", "Ottawa", "UPATRAS"],
+    # Active 4 main datasets (0.1 s window)
+    "ACTIVE_DATASETS": ["CWRU", "HUB", "SDUST", "Simulation"],
 
     # ---------- 2. 五折交叉验证与防泄漏配置 ----------
     "N_FOLDS": 5,                       # 交叉验证折数（固定五折交叉验证）
@@ -121,7 +117,7 @@ CONFIG: dict[str, Any] = {
 
     # ---------- 3. 信号预处理与 SET 多模态前端参数 ----------
     "TARGET_SAMPLE_RATE": 12000,        # 统一重采样基准频率 (Hz)
-    "WINDOW_SECONDS": 1.0,              # 单窗口时长 (s)
+    "WINDOW_SECONDS": 0.1,              # 单窗口时长 (s) — 0.1 s 最新主实验口径
     "MAX_WINDOWS_PER_RECORD": 8,        # 每条采集记录最多抽取的均匀无重叠窗口数（越大越平滑，8~12 均可）
     "SET_TIME_SAMPLES": 48,             # 每窗口 SET 采样时间点数（决定二维时频图宽度）
     "SET_MAP_SHAPE": (64, 48),          # 二维 SET 时频图尺寸 (频率分箱数, 时间点数)
@@ -452,9 +448,15 @@ def extract_window_5views(x_norm_native: np.ndarray, fs: int, cfg: dict[str, Any
     x = x - x.mean()
     freq_grid, wav_grid = _effective_grids(fs_eff, target_fs)
 
-    # 视图 0: Hilbert 包络统计
+    # 视图 0: Hilbert 包络统计（兼容 <192 采样点的极短 0.1s 低采样率窗口，防止空切片 NaN）
     envelope = np.abs(signal.hilbert(x))
-    segments = _cells(envelope, 192)
+    if len(envelope) < 192:
+        src_idx = np.arange(len(envelope), dtype=np.float64)
+        dst_idx = np.linspace(0.0, len(envelope) - 1, 384, dtype=np.float64)
+        env_for_seg = np.interp(dst_idx, src_idx, envelope)
+    else:
+        env_for_seg = envelope
+    segments = _cells(env_for_seg, 192)
     v_env = np.log1p(np.stack(([np.mean(p) for p in segments], [np.std(p) for p in segments]), axis=-1))
     v_env = v_env.reshape(64, 6).astype(np.float32)
 
@@ -2366,7 +2368,7 @@ def write_markdown_summary(all_results: dict[str, dict[str, Any]], out_path: Pat
 # 八-B、诊断文本生成 + 轴承知识库检索与多轮对话引擎（接入已训练 MM-SET-WASSA 权重）
 # ==============================================================================
 
-CORE_VERSION = "2.1.0-en"
+CORE_VERSION = "2.4.0-en-0p1s"
 
 LABEL_DISPLAY_EN = {
     "healthy": "Healthy", "inner": "Inner Race Fault", "outer": "Outer Race Fault",

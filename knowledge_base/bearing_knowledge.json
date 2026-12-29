@@ -1,5 +1,5 @@
 {
-  "version": "2.1.0-en",
+  "version": "2.4.0-en-0p1s",
   "scope": "Rolling-element bearing (stationary outer race, rotating inner race) and rotating machinery vibration fault diagnosis knowledge base for MM-SET-WASSA.",
   "source_registry": {
     "RA2011": {
@@ -136,7 +136,7 @@
       "rule_ids": ["K03", "K04", "K07"],
       "kb_keywords": ["BSF", "滚动体", "滑移"],
       "mechanism": "A surface pit or spall on a rolling element impacts both inner and outer races per spin revolution, generating BSF / 2×BSF components modulated by cage frequency FTF with minor slip-induced drift.",
-      "verification": "Inspect envelope spectrum for even 2×BSF harmonics and ±FTF sidebands across multiple 1 s windows to account for ball spin orientation.",
+      "verification": "Inspect envelope spectrum for even 2×BSF harmonics and ±FTF sidebands across multiple 0.1 s windows to account for ball spin orientation.",
       "maintenance": "Check lubricant for metallic wear debris and monitor vibration severity; plan bearing replacement if degradation escalates."
     },
     "combined": {
@@ -173,13 +173,12 @@
     }
   },
   "dataset_profiles": {
-    "HIT": {"desc": "HIT Aero-Engine Inter-Shaft Bearing Dataset (4-ch accelerometer, 12 kHz resampled, 3 classes)", "default_fs": 12000},
-    "CWRU": {"desc": "CWRU SKF 6205 Bearing Benchmark (BA/DE/FE 3-ch, 12 kHz, 4 classes)", "default_fs": 12000, "geometry": {"Z": 9, "d": 7.94, "D": 39.04, "alpha_deg": 0.0}},
-    "HUB": {"desc": "HUB Multi-Severity Triaxial Bearing Dataset (X/Y/Z 3-ch, 12 kHz resampled, 9 classes)", "default_fs": 12000},
-    "Simulation": {"desc": "Physics-Calibrated Bearing Simulation Dataset (3-ch, 12 kHz, 4 classes)", "default_fs": 12000, "geometry": {"Z": 9, "d": 7.94, "D": 39.04, "alpha_deg": 0.0}},
-    "SDUST": {"desc": "SDUST 6205 Bearing 10-Class Crack-Size Dataset (6-ch, 12 kHz resampled)", "default_fs": 12000, "geometry": {"Z": 9, "d": 7.94, "D": 39.04, "alpha_deg": 0.0}},
-    "Ottawa": {"desc": "University of Ottawa Variable-Speed Bearing Dataset (1-ch, 12 kHz resampled, 5 classes)", "default_fs": 12000, "geometry": {"Z": 9, "d": 7.94, "D": 38.5, "alpha_deg": 0.0}},
-    "UPATRAS": {"desc": "UPATRAS Variable-Speed Rotating Machinery Dataset (1-ch, 1,024 Hz native, 8 classes)", "default_fs": 1024}
+    "CWRU": {"desc": "CWRU SKF 6205 Bearing Benchmark (BA/DE/FE 3-ch, 12 kHz, 0.1 s window, 4 classes)", "default_fs": 12000, "geometry": {"Z": 9, "d": 7.94, "D": 39.04, "alpha_deg": 0.0}},
+    "HUB": {"desc": "HUB Multi-Severity Triaxial Bearing Dataset (X/Y/Z 3-ch, 12 kHz resampled, 0.1 s window, 9 classes)", "default_fs": 12000},
+    "SDUST": {"desc": "SDUST 6205 Bearing 10-Class Crack-Size Dataset (6-ch, 12 kHz resampled, 0.1 s window)", "default_fs": 12000, "geometry": {"Z": 9, "d": 7.94, "D": 39.04, "alpha_deg": 0.0}},
+    "Simulation": {"desc": "Physics-Calibrated Bearing Simulation Dataset (3-ch, 12 kHz, 0.1 s window, 4 classes)", "default_fs": 12000, "geometry": {"Z": 9, "d": 7.94, "D": 39.04, "alpha_deg": 0.0}},
+    "Ottawa": {"desc": "University of Ottawa Variable-Speed Bearing Dataset (1-ch, 12 kHz resampled, 0.1 s window, 5 classes)", "default_fs": 12000, "geometry": {"Z": 9, "d": 7.94, "D": 38.5, "alpha_deg": 0.0}},
+    "UPATRAS": {"desc": "UPATRAS Variable-Speed Rotating Machinery Dataset (1-ch, 1,024 Hz native, 0.1 s window, 8 classes)", "default_fs": 1024}
   },
   "literature_en": {
     "DAT-K06": "ISO 15243 classifies rolling-bearing failure modes, surface morphologies, and probable root causes based on bearing-steel damage appearance.",
